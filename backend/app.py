@@ -28,6 +28,7 @@ from pydantic import BaseModel, Field
 
 from . import config, model_manager
 from .recognizer import RECOGNIZER, RecognitionError
+from .static_sign import STATIC_SIGN, StaticSignError
 from .text_to_sign import translate_text, load_signs, load_sentences
 
 # --------------------------------------------------------------------------- #
@@ -74,6 +75,12 @@ class RecognizeRequest(BaseModel):
 
 class ModelKeyRequest(BaseModel):
     key: Optional[str] = None
+
+
+class StaticRecognizeRequest(BaseModel):
+    landmarks: List[List[float]] = Field(
+        ..., max_length=64,
+        description="21 hand landmarks as [x, y, z] (MediaPipe normalized coords)")
 
 
 # --------------------------------------------------------------------------- #
@@ -238,6 +245,29 @@ def api_recognize(req: RecognizeRequest) -> dict:
     result["frames_received"] = len(frames)
     result["input_size"] = [int(frames[0].shape[0]), int(frames[0].shape[1])]
     return result
+
+
+@app.post("/api/recognize_static")
+def api_recognize_static(req: StaticRecognizeRequest) -> dict:
+    """Instant static-sign (alphabet) prediction from hand landmarks.
+
+    Trained by tools/build_static_alphabet.py on a public A-Z dataset; runs
+    in <1 ms on CPU so the UI can update a LIVE letter readout while the
+    video model works on full signs.
+    """
+    if not STATIC_SIGN.available():
+        raise HTTPException(
+            status_code=503,
+            detail="The static sign model is not trained yet. "
+                   "Run: python -m tools.build_static_alphabet")
+    if len(req.landmarks) != 21:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Expected 21 hand landmarks, got {len(req.landmarks)}.")
+    try:
+        return STATIC_SIGN.predict(req.landmarks)
+    except StaticSignError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @app.post("/api/model/load")

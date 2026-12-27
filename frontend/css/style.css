@@ -399,6 +399,26 @@ select {
 .hand-readout[hidden] { display: none; }
 .hand-gesture { font-weight: 700; color: var(--accent); }
 
+/* live static-letter preview from /api/recognize_static (Phase 3) */
+.hand-letter {
+  flex: none;
+  min-width: 34px;
+  padding: 2px 9px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: #06281d;
+  font-weight: 800;
+  font-size: 1.05rem;
+  letter-spacing: .05em;
+  text-align: center;
+  line-height: 1.5;
+}
+.hand-letter[hidden] { display: none; }
+.hand-letter.uncertain {
+  background: var(--warn);
+  color: #3a2400;
+}
+
 /* dashed box showing exactly which pixels are sent to the model */
 .cam-guide {
   position: absolute;

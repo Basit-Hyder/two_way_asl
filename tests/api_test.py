@@ -156,6 +156,34 @@ def main() -> int:
         check("corrupt frame -> HTTP 400 with a clear message",
               code == 400 and "detail" in res, str(res.get("detail", ""))[:60])
 
+    # --------------------------------------------------- static recognize
+    # 21 synthetic landmarks shaped like an open hand (wrist at bottom,
+    # fingers pointing up) - enough to exercise normalization + the MLP.
+    synth = [[0.50, 0.85, 0.0]]                     # wrist (0)
+    for fx in (0.35, 0.42, 0.50, 0.58, 0.65):       # 5 fingers x 4 joints
+        for j in range(1, 5):
+            synth.append([fx, 0.85 - 0.14 * j, 0.0])
+    code, res = post("/api/recognize_static", {"landmarks": synth})
+    if code == 200:
+        check("POST /api/recognize_static returns a letter",
+              res.get("gloss") in [chr(c) for c in range(65, 91)],
+              f"'{res.get('gloss')}' {res.get('confidence', 0)*100:.1f}% "
+              f"certain={res.get('certain')}")
+        check("static model reports 26 classes + real dataset",
+              res.get("num_classes") == 26 and "alphabets" in res.get("dataset", ""),
+              str(res.get("dataset", ""))[:50])
+        top = res.get("top_k", [])
+        check("static top-k confidences are bounded probabilities",
+              bool(top) and all(0 <= i["confidence"] <= 1 for i in top),
+              f"{len(top)} entries")
+    else:
+        check("POST /api/recognize_static", False,
+              f"HTTP {code}: {res.get('detail')}")
+
+    code, res = post("/api/recognize_static", {"landmarks": synth[:10]})
+    check("wrong landmark count -> HTTP 400", code == 400,
+          str(res.get("detail", ""))[:60])
+
     # --------------------------------------------------------------- model
     code, res = post("/api/model/load", {"key": "does-not-exist"})
     check("unknown model key -> HTTP 400", code == 400)

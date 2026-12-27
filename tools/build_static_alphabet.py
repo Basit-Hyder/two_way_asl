@@ -36,6 +36,10 @@ import joblib
 import numpy as np
 import pandas as pd
 
+# single source of truth for the feature transform (train == serve)
+from backend.static_sign import normalize_landmarks as normalize
+from backend.static_sign import StaticSignError
+
 ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = ROOT / "datasets" / "asl_alphabet"
 PARQUET = DATA_DIR / "train-00000-of-00001.parquet"
@@ -105,26 +109,6 @@ def extract_landmarks():
     return hands, mp.solutions
 
 
-def normalize(lm: np.ndarray) -> np.ndarray:
-    """Wrist-origin, unit-scale, canonical rotation (hand points +Y).
-
-    lm: (21, 2|3) raw landmarks -> (21, 2) normalized floats.
-    """
-    pts = lm[:, :2].astype(np.float64)
-    origin = pts[0].copy()                     # wrist
-    pts = pts - origin
-    # canonical direction: wrist (0) -> middle-finger MCP (9)
-    axis = pts[9]
-    ang = np.arctan2(axis[0], axis[1])         # angle from +Y
-    c, s = np.cos(-ang), np.sin(-ang)
-    rot = np.array([[c, -s], [s, c]])
-    pts = pts @ rot.T
-    scale = np.abs(pts).max()
-    if scale < 1e-6:
-        return None
-    return (pts / scale).astype(np.float32)
-
-
 def augment(pts: np.ndarray, rng: np.random.Generator) -> np.ndarray:
     """Rotation / scale / translation / jitter around a normalized hand.
 
@@ -170,9 +154,10 @@ def main() -> int:
             continue
         h = res.multi_hand_landmarks[0]
         lm = np.array([[p.x, p.y, p.z] for p in h.landmark], dtype=np.float64)
-        norm = normalize(lm)
-        if norm is None:
-            skipped += 1
+        try:
+            norm = normalize(lm)            # shared with backend/static_sign.py
+        except StaticSignError:
+            skipped += 1                    # degenerate landmarks
             continue
         feats.append(norm.reshape(-1))
         labels.append(label)

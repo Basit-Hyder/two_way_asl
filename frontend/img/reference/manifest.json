@@ -1,4 +1,160 @@
 {
+ "A": {
+  "display": "A (fingerspelled letter)",
+  "file": "letters/A.jpg",
+  "h": 240,
+  "w": 320
+ },
+ "B": {
+  "display": "B (fingerspelled letter)",
+  "file": "letters/B.jpg",
+  "h": 240,
+  "w": 320
+ },
+ "C": {
+  "display": "C (fingerspelled letter)",
+  "file": "letters/C.jpg",
+  "h": 240,
+  "w": 320
+ },
+ "D": {
+  "display": "D (fingerspelled letter)",
+  "file": "letters/D.jpg",
+  "h": 240,
+  "w": 320
+ },
+ "E": {
+  "display": "E (fingerspelled letter)",
+  "file": "letters/E.jpg",
+  "h": 240,
+  "w": 320
+ },
+ "F": {
+  "display": "F (fingerspelled letter)",
+  "file": "letters/F.jpg",
+  "h": 240,
+  "w": 320
+ },
+ "G": {
+  "display": "G (fingerspelled letter)",
+  "file": "letters/G.jpg",
+  "h": 240,
+  "w": 320
+ },
+ "H": {
+  "display": "H (fingerspelled letter)",
+  "file": "letters/H.jpg",
+  "h": 240,
+  "w": 320
+ },
+ "I": {
+  "display": "I (fingerspelled letter)",
+  "file": "letters/I.jpg",
+  "h": 240,
+  "w": 320
+ },
+ "J": {
+  "display": "J (fingerspelled letter)",
+  "file": "letters/J.jpg",
+  "h": 240,
+  "w": 320
+ },
+ "K": {
+  "display": "K (fingerspelled letter)",
+  "file": "letters/K.jpg",
+  "h": 240,
+  "w": 320
+ },
+ "L": {
+  "display": "L (fingerspelled letter)",
+  "file": "letters/L.jpg",
+  "h": 240,
+  "w": 320
+ },
+ "M": {
+  "display": "M (fingerspelled letter)",
+  "file": "letters/M.jpg",
+  "h": 240,
+  "w": 320
+ },
+ "N": {
+  "display": "N (fingerspelled letter)",
+  "file": "letters/N.jpg",
+  "h": 240,
+  "w": 320
+ },
+ "O": {
+  "display": "O (fingerspelled letter)",
+  "file": "letters/O.jpg",
+  "h": 240,
+  "w": 320
+ },
+ "P": {
+  "display": "P (fingerspelled letter)",
+  "file": "letters/P.jpg",
+  "h": 240,
+  "w": 320
+ },
+ "Q": {
+  "display": "Q (fingerspelled letter)",
+  "file": "letters/Q.jpg",
+  "h": 240,
+  "w": 320
+ },
+ "R": {
+  "display": "R (fingerspelled letter)",
+  "file": "letters/R.jpg",
+  "h": 240,
+  "w": 320
+ },
+ "S": {
+  "display": "S (fingerspelled letter)",
+  "file": "letters/S.jpg",
+  "h": 240,
+  "w": 320
+ },
+ "T": {
+  "display": "T (fingerspelled letter)",
+  "file": "letters/T.jpg",
+  "h": 240,
+  "w": 320
+ },
+ "U": {
+  "display": "U (fingerspelled letter)",
+  "file": "letters/U.jpg",
+  "h": 240,
+  "w": 320
+ },
+ "V": {
+  "display": "V (fingerspelled letter)",
+  "file": "letters/V.jpg",
+  "h": 240,
+  "w": 320
+ },
+ "W": {
+  "display": "W (fingerspelled letter)",
+  "file": "letters/W.jpg",
+  "h": 240,
+  "w": 320
+ },
+ "X": {
+  "display": "X (fingerspelled letter)",
+  "file": "letters/X.jpg",
+  "h": 240,
+  "w": 320
+ },
+ "Y": {
+  "display": "Y (fingerspelled letter)",
+  "file": "letters/Y.jpg",
+  "h": 240,
+  "w": 320
+ },
+ "Z": {
+  "display": "Z (fingerspelled letter)",
+  "file": "letters/Z.jpg",
+  "h": 240,
+  "w": 320
+ },
  "accident": {
   "file": "accident.jpg",
   "h": 240,

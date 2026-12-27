@@ -260,6 +260,43 @@ A wide shot costs **50 points** of top-1 — and the capture crop recovers
 single biggest accuracy win in the sign→text direction, and it is on by
 default in the UI.
 
+### Live static letters — this project's own trained model (Phase 3)
+
+The full-sign VideoMAE model takes 11–33 s per prediction on CPU, so it can
+never drive a *live* readout. Phase 3 therefore trains the project's **own**
+classifier (`python -m tools.build_static_alphabet`) on a public dataset and
+serves it from `POST /api/recognize_static` (**< 1 ms** on CPU):
+
+* **Dataset** — `Marxulia/asl_sign_languages_alphabets_v03` (Hugging Face,
+  ungated): ASL alphabet **A–Z, 10,873 images, 74 MB**, downloaded on demand.
+* **Method** — MediaPipe extracts 21 hand landmarks per image → a shared
+  normalization (wrist origin, unit scale, canonical rotation — the *same*
+  function runs at train time and at serve time, so the two can never drift)
+  → stratified 80/20 split (seed 42) → ×3 geometric augmentation on the
+  train side only → `MLPClassifier(128, 64)`.
+* **Result** (honest held-out numbers, `datasets/static_alphabet_eval.json`):
+
+| Metric | Score |
+|---|---|
+| hands extracted / skipped (no hand in image) | 8,628 / 2,245 |
+| held-out test samples | 1,726 |
+| **top-1** | **92.35 %** |
+| **top-3** | **98.26 %** |
+| hardest letters (recall) | Q 78.9 %, P 83.1 %, G 83.3 % |
+
+**In the app:** while your hand is tracked, the letter you are forming shows
+live next to the gesture readout (green = confident, amber `?` = below the
+0.55 confidence threshold), throttled to one request per 700 ms. The 26
+letter reference photos (`frontend/img/reference/letters/`) merged into the
+manifest so you can copy each fingerspelled pose.
+
+**Honest caveats:** the dataset card lists **no license** — used here for
+non-commercial educational evaluation only (see *License notes*); frames come
+from videos, so near-duplicate frames may leak across the split and inflate
+the number relative to a real webcam; expect somewhat lower accuracy on your
+own camera. The full-sign WLASL numbers above remain the primary accuracy
+claim for sign→text.
+
 ---
 
 ## Datasets & sources
@@ -344,6 +381,11 @@ it does not claim accuracy it has not computed.
   ASL gloss structure and an explanation of the rules used.
 * **Sign references** – ASL University / Lifeprint <https://www.lifeprint.com/asl101/>
   and Gallaudet University <https://www.gallaudet.edu/>.
+* **Static alphabet training set (Phase 3)** –
+  `Marxulia/asl_sign_languages_alphabets_v03` on Hugging Face: A–Z, 10,873
+  images, 74 MB parquet, ungated. Auto-downloaded by
+  `python -m tools.build_static_alphabet` into `datasets/asl_alphabet/`
+  (git-ignored). The card lists no license → non-commercial educational use.
 * **Speech input/output** – the browser's built-in Web Speech API (Chrome/Edge).
 
 ---
@@ -360,6 +402,7 @@ two_way_asl/
 │   ├── app.py                 # FastAPI app: REST API + static frontend
 │   ├── model_manager.py       # automatic weight download / status / errors
 │   ├── recognizer.py          # loads VideoMAE, runs real inference (+ TTA)
+│   ├── static_sign.py         # Phase 3: landmark MLP (live letter readout)
 │   └── text_to_sign.py        # English → ASL gloss (grammar rules)
 ├── data/
 │   ├── asl_signs.json         # 285-sign animation library + alphabet
@@ -377,6 +420,8 @@ two_way_asl/
 │   ├── build_wordlist.py      # even ASLG rows → data/wordlist.txt
 │   ├── build_lexicon.py       # even ASLG rows → data/lexicon.json
 │   ├── build_official_split.py # join upstream split with the HF mirror
+│   ├── build_static_alphabet.py # Phase 3: train the A–Z landmark model
+│   ├── make_reference_images.py # WLASL gloss reference photos for the UI
 │   ├── make_colab_notebook.py # regenerates train/colab_train_wlasl.ipynb
 │   └── check_notebook.py      # validates it: syntax, cell order, behaviour
 ├── train/
@@ -388,11 +433,12 @@ two_way_asl/
 │   ├── js/voice.js            # speech-to-text + text-to-speech
 │   ├── js/avatar.js           # rigged 3D humanoid (Three.js)
 │   ├── js/signplayer.js       # plays sign sequences on the avatar
+│   ├── img/reference/         # 100 WLASL + 26 letter reference photos
 │   └── vendor/three.min.js    # Three.js r128
 ├── models/                    # downloaded weights land here (auto)
 ├── tests/
 │   ├── smoke_test.py          # downloads weights + runs one real prediction
-│   ├── api_test.py            # 19 checks against a running server
+│   ├── api_test.py            # 24 checks against a running server
 │   ├── bench.py               # CPU inference timing
 │   ├── eval_text_to_sign.py   # ACCURACY direction A (ASLG-PC12 held-out)
 │   ├── eval_sign_to_text.py   # ACCURACY direction B (real WLASL videos)

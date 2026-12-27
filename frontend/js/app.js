@@ -598,6 +598,58 @@
     return "Hand detected";
   }
 
+  /* ------------------------------------------ live static-letter readout --
+     Posts the first tracked hand's landmarks to /api/recognize_static
+     (sklearn MLP, <1 ms on CPU) so the letter being formed shows up
+     continuously while the heavy video model handles full signs.
+     Throttled to one request per ~700 ms; disabled for the session as
+     soon as the endpoint reports it is unavailable (404/503).          */
+  const STATIC_READOUT = {
+    enabled: true,       // flipped off permanently on 404/503
+    lastAt: 0,
+    inflight: false,
+    lastLetter: "",
+    MIN_INTERVAL_MS: 700,
+  };
+
+  async function updateStaticReadout() {
+    const span = $("handLetter");
+    if (!span || !STATIC_READOUT.enabled) return;
+    const now = Date.now();
+    if (STATIC_READOUT.inflight || now - STATIC_READOUT.lastAt < STATIC_READOUT.MIN_INTERVAL_MS) return;
+    const lm = handState.lastLandmarks[0];
+    if (!lm || lm.length !== 21) return;
+
+    STATIC_READOUT.inflight = true;
+    STATIC_READOUT.lastAt = now;
+    try {
+      const res = await fetch("/api/recognize_static", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ landmarks: lm.map((p) => [p.x, p.y, p.z || 0]) }),
+      });
+      if (res.status === 404 || res.status === 503) {
+        // model not trained / endpoint gone: stop hammering it
+        STATIC_READOUT.enabled = false;
+        span.hidden = true;
+        return;
+      }
+      if (!res.ok) return;
+      const data = await res.json();
+      span.hidden = false;
+      const letter = data.certain ? data.gloss : "?";
+      if (letter !== STATIC_READOUT.lastLetter) {
+        STATIC_READOUT.lastLetter = letter;
+        span.textContent = letter;
+        span.classList.toggle("uncertain", !data.certain);
+      }
+    } catch (e) {
+      /* network hiccup - keep trying on the next tick */
+    } finally {
+      STATIC_READOUT.inflight = false;
+    }
+  }
+
   function onHandResults(results) {
     const lm = results.multiHandLandmarks || [];
     const hd = results.multiHandedness || [];
@@ -638,7 +690,10 @@
       $("handGesture").textContent = "—";
       $("handCount").textContent = "no hand";
       handState.target = null;
+      const letterSpan = $("handLetter");
+      if (letterSpan) { letterSpan.hidden = true; STATIC_READOUT.lastLetter = ""; }
     }
+    if (shown) updateStaticReadout();   // live letter preview (independent of auto-predict)
     updateAutoDetect(lm);          // fully-automatic prediction (no button)
     drawHands();
   }
