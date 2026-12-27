@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Two-Way ASL Recognition &amp; Translation System</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🤟</text></svg>" />
+</head>
+<body>
+
+  <!-- ================= HEADER ================= -->
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">🤟</span>
+      <div>
+        <h1>Two-Way ASL Recognition &amp; Translation System</h1>
+        <p class="tagline">Voice / Text&nbsp;→&nbsp;animated 3D signing avatar &nbsp;•&nbsp; Sign&nbsp;→&nbsp;text &amp; speech</p>
+      </div>
+    </div>
+    <div class="top-status">
+      <span id="modelPill" class="pill pill-loading">Model: connecting…</span>
+      <span id="libPill" class="pill pill-ghost">Sign library: …</span>
+    </div>
+  </header>
+
+  <!-- ================= TABS ================= -->
+  <nav class="tabs" role="tablist">
+    <button class="tab active" data-tab="tabA" role="tab">🗣️ Voice / Text → Sign</button>
+    <button class="tab" data-tab="tabB" role="tab">📷 Sign → Text &amp; Voice</button>
+    <button class="tab" data-tab="tabC" role="tab">📚 Vocabulary &amp; Model Info</button>
+  </nav>
+
+  <main>
+
+    <!-- ================= FEATURE A : TEXT/SPEECH -> ASL AVATAR ================= -->
+    <section id="tabA" class="tab-panel active">
+
+      <div class="grid grid-a">
+        <!-- Step 1: input -->
+        <div class="card">
+          <h2><span class="step-num">1</span> Type or speak English</h2>
+
+          <div class="mic-row">
+            <button id="micBtn" class="mic-btn" title="Speak your sentence">
+              <span class="mic-icon">🎤</span>
+            </button>
+            <div class="mic-text">
+              <strong id="micLabel">Click the microphone and speak</strong>
+              <div id="micHint" class="muted small">Speech recognition runs in Chrome / Edge. You can always type instead.</div>
+            </div>
+          </div>
+
+          <textarea id="sentenceInput" rows="3"
+            placeholder='Type a sentence, e.g. "Hello, how are you?"'></textarea>
+
+          <div class="btn-row">
+            <button id="translateBtn" class="primary">Translate to ASL →</button>
+            <button id="clearInputBtn" class="ghost">Clear</button>
+          </div>
+
+          <div class="field-label">Example sentences</div>
+          <div id="examples" class="chips"></div>
+        </div>
+
+        <!-- Step 2: translation -->
+        <div class="card">
+          <h2><span class="step-num">2</span> ASL translation</h2>
+
+          <div id="glossBox" class="gloss-box placeholder">Your ASL gloss (sign order) appears here.</div>
+
+          <div id="unsupportedBox" class="warn" hidden></div>
+
+          <div class="field-label">Grammar rules applied</div>
+          <ul id="rulesList" class="rules">
+            <li class="muted">Translate a sentence to see the ASL grammar rules it used.</li>
+          </ul>
+
+          <div id="translationMeta" class="muted small"></div>
+        </div>
+      </div>
+
+      <!-- Step 3: avatar stage -->
+      <div class="card stage-card">
+        <h2><span class="step-num">3</span> 3D avatar performance</h2>
+
+        <div class="stage-wrap">
+          <div id="avatarStage" class="avatar-stage">
+            <div id="stagePlaceholder" class="stage-placeholder">Translate a sentence, then press <strong>Play</strong>.</div>
+          </div>
+
+          <aside class="stage-side">
+            <div id="currentSign" class="current-sign">—</div>
+
+            <div class="progress" aria-label="progress">
+              <div id="progressBar" class="progress-fill"></div>
+            </div>
+            <div id="progressLabel" class="muted small">0 / 0 signs</div>
+
+            <div class="controls">
+              <button id="playBtn" class="primary" disabled>▶ Play</button>
+              <button id="pauseBtn" disabled>⏸ Pause</button>
+              <button id="replayBtn" disabled>🔁 Replay</button>
+            </div>
+
+            <label class="speed-label">Speed
+              <select id="speedSelect">
+                <option value="0.5">0.5× (slow, for study)</option>
+                <option value="1" selected>1× (normal)</option>
+                <option value="1.5">1.5×</option>
+                <option value="2">2× (fast)</option>
+              </select>
+            </label>
+
+            <div class="field-label">Sign sequence</div>
+            <ol id="stepList" class="step-list"><li class="muted">No sequence yet.</li></ol>
+          </aside>
+        </div>
+
+        <p class="muted small disclaimer">
+          The avatar performs simplified educational representations of standard ASL signs
+          (handshape, location, movement, palm orientation) written from common ASL references.
+          It is a stylised teaching aid, not a certified interpreter — check important signs
+          with a fluent signer. Words with no sign animation are clearly marked and fingerspelled,
+          which is real ASL practice, never a fake sign.
+        </p>
+      </div>
+    </section>
+
+    <!-- ================= FEATURE B : SIGN -> TEXT/SPEECH ================= -->
+    <section id="tabB" class="tab-panel">
+
+      <div class="grid grid-b">
+        <!-- Camera -->
+        <div class="card">
+          <h2><span class="step-num">1</span> Webcam</h2>
+
+          <div class="cam-wrap">
+            <video id="video" autoplay playsinline muted></video>
+            <div id="camGuide" class="cam-guide" hidden></div>
+            <canvas id="handCanvas" class="hand-canvas" hidden></canvas>
+            <div id="camOverlay" class="cam-overlay">Camera is off</div>
+            <div id="camCountdown" class="cam-countdown" hidden></div>
+          </div>
+
+          <div class="btn-row">
+            <button id="camBtn" class="primary">📷 Start camera</button>
+            <button id="recognizeBtn" class="accent" disabled>🧠 Recognize (records 2.5 s)</button>
+          </div>
+
+          <div id="handReadout" class="hand-readout" hidden>
+            <span id="handGesture" class="hand-gesture">—</span>
+            <span id="handCount" class="muted small">no hand</span>
+          </div>
+
+          <div class="field-label">Capture framing <span class="muted small">(only the box is sent to the model)</span></div>
+          <div class="crop-controls">
+            <label class="crop-row">
+              <span>Zoom</span>
+              <input type="range" id="cropZoom" min="0.40" max="1.00" step="0.05" value="0.75">
+              <output id="cropZoomOut">75%</output>
+            </label>
+            <label class="crop-row">
+              <span>Height</span>
+              <input type="range" id="cropY" min="0.25" max="0.75" step="0.05" value="0.50">
+              <output id="cropYOut">50%</output>
+            </label>
+            <label class="crop-row check">
+              <input type="checkbox" id="autoFrame" checked>
+              <span>Auto-frame on my hands</span>
+            </label>
+            <label class="crop-row check">
+              <input type="checkbox" id="ttaToggle" checked>
+              <span>Better accuracy (slower, ~3 passes)</span>
+            </label>
+          </div>
+
+          <div id="camProgress" class="progress" hidden>
+            <div id="camProgressFill" class="progress-fill"></div>
+          </div>
+          <div id="camStatus" class="muted small">Camera off.</div>
+
+          <div class="field-label">Camera positioning</div>
+          <ol class="instructions">
+            <li>Sit about 1&nbsp;m from the camera and fill the <strong>dashed box</strong> with your upper body and hands.</li>
+            <li>Keep your <strong>palm facing the camera</strong> and the sign steady.</li>
+            <li>The app records a <strong>2.5&nbsp;second</strong> clip of the box and sends it to the pretrained model.</li>
+            <li>A plain background and even lighting give the best results.</li>
+          </ol>
+        </div>
+
+        <!-- Result -->
+        <div class="card">
+          <h2><span class="step-num">2</span> Recognition result</h2>
+
+          <div id="predWord" class="pred-word">—</div>
+
+          <div id="confBlock" hidden>
+            <div class="conf-row">
+              <span>Confidence</span>
+              <strong id="confValue">0%</strong>
+            </div>
+            <div class="progress big"><div id="confFill" class="progress-fill"></div></div>
+          </div>
+
+          <div class="field-label">Top-5 predictions</div>
+          <div id="topK" class="topk"><div class="muted">No prediction yet.</div></div>
+
+          <div id="predMeta" class="muted small"></div>
+
+          <div class="btn-row">
+            <button id="speakBtn" disabled>🔊 Speak result</button>
+            <button id="repeatBtn" disabled>🔁 Repeat</button>
+          </div>
+          <div id="ttsStatus" class="muted small"></div>
+
+          <div class="field-label">Transcript (signs → words)</div>
+          <div id="transcript" class="transcript muted">Recognized words build up here…</div>
+        </div>
+      </div>
+
+      <!-- History -->
+      <div class="card">
+        <h2><span class="step-num">3</span> Prediction history</h2>
+        <div class="table-wrap">
+          <table id="historyTable">
+            <thead>
+              <tr><th>#</th><th>Time</th><th>Predicted sign</th><th>Confidence</th><th>Model</th></tr>
+            </thead>
+            <tbody id="historyBody">
+              <tr><td colspan="5" class="muted">No predictions yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="btn-row">
+          <button id="clearHistory" class="ghost">🧹 Clear history</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= VOCABULARY & MODEL INFO ================= -->
+    <section id="tabC" class="tab-panel">
+      <div class="grid grid-c">
+
+        <div class="card">
+          <h2>Pretrained recognition model</h2>
+          <div id="modelInfo" class="muted">Loading model information…</div>
+        </div>
+
+        <div class="card">
+          <h2>Avatar sign vocabulary</h2>
+          <div id="vocabMeta" class="muted small"></div>
+          <div id="vocabBrowser" class="vocab"></div>
+        </div>
+
+      </div>
+
+      <div class="card">
+        <h2>Datasets &amp; sources</h2>
+        <div id="datasetInfo" class="muted">Loading…</div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ================= FOOTER ================= -->
+  <footer>
+    <p>
+      Recognition: <strong>WLASL</strong> (Word-Level American Sign Language) videos classified by a
+      pretrained <strong>VideoMAE</strong> transformer — weights auto-downloaded from Hugging Face,
+      no training required. Animation: <strong>285 ASL signs + 26 fingerspelled letters</strong>
+      with a rule-based ASL grammar engine.
+    </p>
+    <p class="muted">
+      Educational project. Not a certified interpretation service.
+    </p>
+  </footer>
+
+  <!-- Scripts: three.js first, then the avatar engine, then the app -->
+  <script src="vendor/three.min.js"></script>
+  <script src="js/avatar.js"></script>
+  <script src="js/signplayer.js"></script>
+  <script src="js/voice.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

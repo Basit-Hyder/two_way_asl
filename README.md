@@ -1,0 +1,473 @@
+# 🤟 Two-Way American Sign Language (ASL) Recognition & Translation System
+
+A complete, working AI project that translates **in both directions**:
+
+| Direction | What the user does | What the system does |
+|---|---|---|
+| **A. Voice/Text → Sign** | Speaks into the microphone (or types an English sentence) | NLP applies real ASL grammar rules → a **rigidly animated 3D avatar** performs the signs, with play / pause / replay / speed controls |
+| **B. Sign → Text/Voice** | Performs an ASL sign in front of the webcam | A **pretrained VideoMAE transformer** (WLASL weights, auto-downloaded) classifies a 2.5-second clip → shows the word + real confidence → **speaks it aloud** through the speakers |
+
+No training step, no manual dataset collection: the recognition model is a real,
+publicly published pretrained checkpoint that downloads and loads automatically
+when the app starts.
+
+---
+
+## Table of contents
+
+1. [How it works](#how-it-works)
+2. [Installation](#installation)
+3. [Running the app](#running-the-app)
+4. [Using Feature A – voice/text to signing avatar](#using-feature-a--voicetext-to-signing-avatar)
+5. [Using Feature B – sign to text and speech](#using-feature-b--sign-to-text-and-speech)
+6. [Pretrained model details (honest numbers)](#pretrained-model-details-honest-numbers)
+7. [Measured accuracy (computed by this project)](#measured-accuracy-computed-by-this-project)
+8. [Datasets & sources](#datasets--sources)
+9. [Project structure](#project-structure)
+10. [API reference](#api-reference)
+11. [Tests](#tests)
+12. [Limitations (please read)](#limitations-please-read)
+13. [Troubleshooting](#troubleshooting)
+
+---
+
+## How it works
+
+```
+FEATURE A:  English  →  ASL avatar
+┌──────────┐   ┌──────────────────────┐   ┌───────────────────────┐   ┌──────────────┐
+│ Mic /    │──▶│ Speech-to-text       │──▶│ NLP: ASL grammar      │──▶│ 3D avatar    │
+│ textbox  │   │ (Web Speech API)     │   │ engine + sign library │   │ (Three.js)   │
+└──────────┘   └──────────────────────┘   │ topic-comment, WH-    │   │ handshape +   │
+                                          │ final, drop articles/ │   │ location +    │
+                                          │ copula, fingerspelling│   │ movement      │
+                                          └───────────────────────┘   └──────────────┘
+
+FEATURE B:  ASL sign  →  text + speech
+┌──────────┐   ┌──────────────────────┐   ┌───────────────────────┐   ┌──────────────┐
+│ Webcam   │──▶│ 16 frames / 2.5 s    │──▶│ Pretrained VideoMAE   │──▶│ Word + top-5 │
+│ (browser)│   │ sent as JPEG base64  │   │ (WLASL-100, 100 gloss)│   │ + speech out │
+└──────────┘   └──────────────────────┘   └───────────────────────┘   └──────────────┘
+```
+
+* **Backend:** Python + FastAPI (`backend/`) – translation engine, model manager, REST API.
+* **Frontend:** plain HTML/CSS/JS + Three.js (`frontend/`) – no build step, no framework.
+* **Model:** `Shawon16/VideoMAE_Base_WLASL_100_200_epochs_p20_SR_8` from Hugging Face
+  (≈345 MB, CC-BY-NC-4.0), loaded with `transformers` + CPU PyTorch.
+
+---
+
+## Installation
+
+Requirements: **Python 3.10–3.14**, a webcam, Chrome or Edge for speech input/output,
+about 1 GB of free disk space (model weights ≈345 MB).
+
+```bash
+# 1. Get the code
+cd two_way_asl
+
+# 2. (Recommended) virtual environment
+python -m venv .venv
+.venv\Scripts\activate          # Windows
+# source .venv/bin/activate     # macOS / Linux
+
+# 3. Install dependencies
+pip install -r requirements.txt
+
+# 4. (Recommended on Windows/CPU) smaller CPU-only PyTorch
+pip install torch --index-url https://download.pytorch.org/whl/cpu
+```
+
+> The first launch downloads the pretrained weights automatically
+> (`models/Shawon16__VideoMAE_...`, ≈345 MB) – you never train anything.
+
+---
+
+## Running the app
+
+```bash
+python run.py
+```
+
+Then open **http://127.0.0.1:8000** in Chrome or Edge.
+
+On start-up the status pill in the header shows the model downloading/loading
+(`⏳ …` → `✅ Model ready: WLASL-100 (fast, recommended)`). Wait for the ✅
+before using Feature B. API documentation is at http://127.0.0.1:8000/docs.
+
+---
+
+## Using Feature A – voice/text to signing avatar
+
+1. Open the **🗣️ Voice / Text → Sign** tab.
+2. Click the **microphone** and say a sentence (e.g. *"Hello, how are you?"*),
+   or simply **type** it. Example-sentence chips are provided.
+3. Press **Translate to ASL →**.
+4. The middle panel shows:
+   * the **ASL gloss** (the actual sign order, e.g. `YOUR NAME WHAT`),
+   * every **grammar rule** that was applied (phrasebook match, dropped article,
+     WH-word moved to the end, negation placed last, …),
+   * honest warnings when a word has **no sign animation** (it is
+     **fingerspelled** letter by letter – which is real ASL practice – or clearly
+     marked *unsupported*; nothing is ever faked).
+5. The **3D avatar** performs the sequence automatically. Use
+   **▶ Play / ⏸ Pause / 🔁 Replay** and the **speed** selector (0.5×–2×).
+   The current sign, progress bar and full sign sequence are shown beside it.
+6. WH-questions make the avatar **furrow its eyebrows**, yes/no questions make it
+   **raise them** (facial grammar is part of ASL).
+
+Supported sentences include all the classics (*My name is Ahmed.*, *Thank you for
+helping me.*, *Where are you going?*, *Good morning, everyone.*, *See you
+tomorrow.*, …) plus arbitrary sentences built from the **285-sign** animation
+library.
+
+---
+
+## Using Feature B – sign to text and speech
+
+1. Open the **📷 Sign → Text & Voice** tab.
+2. Press **📷 Start camera** and allow webcam access.
+3. Position yourself ~1 m away, **upper body and hand in frame**, palm toward
+   the camera, plain background (on-screen instructions repeat this).
+4. Press **🧠 Recognize (records 2.5 s)**. The app records 16 frames and sends
+   them to the pretrained model (≈5–8 s on CPU; a progress bar is shown).
+5. The result panel shows:
+   * the **recognized WLASL gloss** (e.g. `THANK YOU`),
+   * the **real softmax confidence** and the **top-5 alternatives** as bars,
+   * model details including the **published test accuracy** of the checkpoint,
+   * the result **spoken aloud**, plus **🔊 Speak** and **🔁 Repeat** buttons.
+6. A **transcript** builds up and a **prediction history table** (time, sign,
+   confidence, model) can be cleared with one button.
+
+---
+
+## Pretrained model details (honest numbers)
+
+These numbers come from each checkpoint's own `test_results.json` / model card
+on Hugging Face – they are **not** invented by this project:
+
+| | WLASL-100 (default) | WLASL-2000 |
+|---|---|---|
+| Purpose | fast, recommended for demos | large vocabulary |
+| Hugging Face repo | [`Shawon16/VideoMAE_Base_WLASL_100_200_epochs_p20_SR_8`](https://huggingface.co/Shawon16/VideoMAE_Base_WLASL_100_200_epochs_p20_SR_8) | [`Shawon16/VideoMAE_WLASL_2000_200_epochs_p20_SR_8_kinetics`](https://huggingface.co/Shawon16/VideoMAE_WLASL_2000_200_epochs_p20_SR_8_kinetics) |
+| Architecture | VideoMAE-Base (video transformer) | VideoMAE-Base |
+| Classes (glosses) | 100 | 2000 |
+| Input | 16 video frames | 16 video frames |
+| Published **top-1** accuracy | **57.0 %** | 6.9 % |
+| Published **top-5** accuracy | 82.2 % | 12.4 % |
+| Published F1 | 0.539 | 0.059 |
+| Size | ≈345 MB | ≈351 MB |
+| License | CC-BY-NC-4.0 (non-commercial) | CC-BY-NC-4.0 |
+
+Switch models from the **📚 Vocabulary & Model Info** tab (*Load this model*).
+
+**What this means in practice:** with WLASL-100 roughly 4 of 10 clips are
+classified correctly, and the top-5 list is right ~8 of 10 times – always check
+the confidence and top-5 panel. WLASL-2000 ships for scale, but its published
+accuracy is low; the UI shows these numbers so expectations stay honest.
+
+---
+
+## Measured accuracy (computed by this project)
+
+Every number below was produced by running the scripts in `tests/` on this
+machine — none is copied from a model card.
+
+### Direction A — English text → ASL gloss (`python -m tests.eval_text_to_sign --n 500`, seed 42)
+
+| Metric | Score |
+|---|---|
+| **Content-word F1** (the words that carry meaning) | **95.25 %** |
+| Content-word F1 with dataset-artifact repair | 96.94 % |
+| Content-word exact match (whole sentence right) | 57.00 % |
+| Raw-gloss F1 (includes dataset quirks like `THE` deletion) | 66.18 % |
+| Raw-gloss exact match | 7.40 % |
+| Avatar-animation coverage (produced glosses with a real animation) | 24.22 % |
+
+Held-out rows of `achrafothman/aslg_pc12` (odd rows never touch the lexicon).
+The raw/content gap is the dataset's own artifact — 0 of 87,710 gloss tokens
+contain `THE`, so any evaluation that scores `THE` punishes the translator for
+the corpus's defect; `repair_artifact()` reports the second, labelled number.
+
+### Direction B — sign video → text (`python -m tests.eval_sign_to_text`)
+
+Random sample of the HF mirror (seed 42, requested n = 200):
+
+| Configuration | scored | top-1 | top-5 |
+|---|---|---|---|
+| plain single pass | 198 | 91.41 % | 96.46 % |
+| + signer-bbox crop (`--box`) | 198 | 91.41 % | 96.46 % |
+| + bbox + 3-pass TTA (`--box --crops 3`) | 191 | 89.53 % | 96.86 % |
+
+**Read these with care:** the HF mirror has **no split field**, so this sample
+mixes the model's own training clips into the set — it is *not* comparable to
+the model card's 56.98 %. It is still useful as a *paired* comparison (same
+clips across rows) and it established two facts:
+
+* `--box` really changes the input — all 198 confidences and 186 of 198 top-5
+  lists differ — but the 7 changed top-1 predictions cancelled exactly
+  (−1+1+1+0−1−1+1 = 0), because **WLASL clips are already tightly framed**.
+* The real problem is the *webcam's* wide shot, which `--box` cannot reproduce
+  on dataset clips. `python -m tests.eval_webcam_gap` simulates it (signer
+  shrunk to 40 % of a 640×480 frame) and reports how much of the drop the
+  capture crop recovers.
+
+The honest, model-card-comparable number comes from
+`python -m tests.eval_sign_to_text --official test` (upstream test split).
+
+---
+
+## Datasets & sources
+
+This project **measures** both directions against real, published datasets —
+it does not claim accuracy it has not computed.
+
+### Direction B — sign → text: **WLASL**
+
+* **Dataset** — *WLASL (Word-Level American Sign Language)*, Zhao et al.,
+  ACM MM 2020. A public benchmark of English glosses signed on video by many
+  different signers with varied speeds, backgrounds and recording conditions.
+  <https://github.com/dxli94/WLASL>
+  We use the Hugging Face mirror **`Voxel51/WLASL`**
+  (<https://huggingface.co/datasets/Voxel51/WLASL>): 11,980 real `.mp4` clips
+  with a gloss label and a normalized signer bounding box, cached locally in
+  `datasets/wlasl_samples.json` + `datasets/wlasl/`.
+  Only the 100 glosses the loaded model claims to recognise are scored, which
+  gives **1,013 usable videos (mean 10.1 per gloss)**.
+* **Measurement** — `python -m tests.eval_sign_to_text --n 200` samples the
+  clips **round-robin over the 100 labels** (seed 42) so no gloss is
+  over-represented, decodes each video, and reports top-1 / top-5 against the
+  model card's published numbers.
+* **⚠ The mirror has no split field** — `Voxel51/WLASL` exposes only
+  `_dataset_id, _id, _media_type, _rand, bounding_box, filepath, gloss,
+  metadata, tags`: **no train/val/test**. A random sample therefore mixes the
+  model's *own training clips* into the eval set and inflates the score, so
+  those numbers are **not** comparable to the model card.
+  `tools/build_official_split.py` fixes this by joining against the upstream
+  release's real assignment (`start_kit/WLASL_v0.3.json`, train 14,289 /
+  val 3,916 / test 2,878; the mirror's filename stem *is* the official
+  `video_id`). For our 100 glosses that yields
+  **train 744 / val 163 / test 100 clips** — the mirror is missing 1,025
+  official instances and had 6 more files deleted upstream (the builder
+  re-checks against the live HF file list so dead files are never scored).
+  Score it with
+  `python -m tests.eval_sign_to_text --official test`, which is directly
+  comparable to the model card's 56.98 %.
+* **Inference improvements measured on the same videos** — `--box` crops to the
+  dataset's signer bounding box, `--crops N` averages the softmax over N
+  deterministic temporal windows (test-time augmentation).
+* **The webcam gap** — `python -m tests.eval_webcam_gap` quantifies the real
+  problem: WLASL clips are *already* tightly framed on the signer, but a
+  webcam hands the model a wide shot in which the signer is small. It
+  reproduces that gap on held-out clips (tight vs. wide vs. crop-recovered) so
+  the capture fix can be judged on measured numbers rather than intuition.
+
+### Direction A — text → sign: **ASLG-PC12**
+
+* **Dataset** — *English–ASL Gloss Parallel Corpus 2012*, Othman & Jemni,
+  LREC 2012: **87,710 English/ASL-gloss sentence pairs**, cached as
+  `datasets/aslg_pc12.parquet`
+  (<https://huggingface.co/datasets/achrafothman/aslg_pc12>).
+* **Split discipline (no leakage)** — **even rows** build `data/wordlist.txt`
+  and `data/lexicon.json` (`tools/build_wordlist.py`,
+  `tools/build_lexicon.py`); **odd rows** are the held-out evaluation set used
+  only by `tests/eval_text_to_sign.py`. Nothing scored can be learned back.
+* **Measurement** — `python -m tests.eval_text_to_sign --n 500` reports
+  content-gloss F1 / exact-match (grammar-normalised) and raw gloss F1 /
+  exact-match.
+* **⚠ Dataset defect, documented not hidden** — the published gloss column has
+  had the substring **`"the"` deleted from every token** (`these → SE`,
+  `there → RE`, `therefore → REFORE`, `together → TOGER`, `another → ANOR`,
+  `whether → WHER`, `strengthen → STRENGN`, …): **0 of 87,710 gloss tokens
+  contain "THE"**, while the English column does. The eval therefore prints a
+  **second, clearly labelled number** with the reference repaired
+  (`repair_artifact()`, using the English sentence to undo the deletion); the
+  as-published number stays primary. The lexicon builder additionally
+  *rejects* such pairs (`is_the_artifact()`) so the corruption is never learned.
+
+### Other sources
+
+* **Pretrained checkpoints** – Hugging Face (linked in the table above).
+  Weights are downloaded automatically; missing files / failed downloads produce
+  a clear on-screen error and a *Reload model* button, never fake predictions.
+* **Voice/Text → Sign vocabulary & animation library** – `data/asl_signs.json`:
+  **285 sign definitions** (handshape, location, movement, palm orientation,
+  duration, notes) + **26 fingerspelled letters**, grouped into 15 categories in
+  `data/vocabulary.json` (generated from the library, so it can never list a
+  sign that does not exist).
+* **Sentence phrasebook** – `data/sentences.json`: 30 sentences with authentic
+  ASL gloss structure and an explanation of the rules used.
+* **Sign references** – ASL University / Lifeprint <https://www.lifeprint.com/asl101/>
+  and Gallaudet University <https://www.gallaudet.edu/>.
+* **Speech input/output** – the browser's built-in Web Speech API (Chrome/Edge).
+
+---
+
+## Project structure
+
+```
+two_way_asl/
+├── run.py                     # start everything (backend + UI)
+├── requirements.txt
+├── README.md
+├── backend/
+│   ├── config.py              # paths, model registry, published accuracies
+│   ├── app.py                 # FastAPI app: REST API + static frontend
+│   ├── model_manager.py       # automatic weight download / status / errors
+│   ├── recognizer.py          # loads VideoMAE, runs real inference (+ TTA)
+│   └── text_to_sign.py        # English → ASL gloss (grammar rules)
+├── data/
+│   ├── asl_signs.json         # 285-sign animation library + alphabet
+│   ├── sentences.json         # sentence phrasebook
+│   ├── vocabulary.json        # generated category index of every sign
+│   ├── wordlist.txt           # English word list   (even ASLG-PC12 rows)
+│   └── lexicon.json           # corpus-trained word → gloss (even rows)
+├── datasets/                  # downloaded evaluation data
+│   ├── aslg_pc12.parquet      # 87,710 English/ASL-gloss pairs  (direction A)
+│   ├── wlasl_samples.json     # WLASL clip index                (direction B)
+│   ├── WLASL_v0.3.json        # upstream release: real train/val/test split
+│   ├── wlasl_official_split.json  # split x mirror join (built by tools/)
+│   └── wlasl/                 # cached .mp4 clips
+├── tools/
+│   ├── build_wordlist.py      # even ASLG rows → data/wordlist.txt
+│   ├── build_lexicon.py       # even ASLG rows → data/lexicon.json
+│   ├── build_official_split.py # join upstream split with the HF mirror
+│   ├── make_colab_notebook.py # regenerates train/colab_train_wlasl.ipynb
+│   └── check_notebook.py      # validates it: syntax, cell order, behaviour
+├── train/
+│   └── colab_train_wlasl.ipynb # GPU fine-tuning notebook for Google Colab
+├── frontend/
+│   ├── index.html
+│   ├── css/style.css
+│   ├── js/app.js              # dashboard logic + capture crop + hand overlay
+│   ├── js/voice.js            # speech-to-text + text-to-speech
+│   ├── js/avatar.js           # rigged 3D humanoid (Three.js)
+│   ├── js/signplayer.js       # plays sign sequences on the avatar
+│   └── vendor/three.min.js    # Three.js r128
+├── models/                    # downloaded weights land here (auto)
+├── tests/
+│   ├── smoke_test.py          # downloads weights + runs one real prediction
+│   ├── api_test.py            # 19 checks against a running server
+│   ├── bench.py               # CPU inference timing
+│   ├── eval_text_to_sign.py   # ACCURACY direction A (ASLG-PC12 held-out)
+│   ├── eval_sign_to_text.py   # ACCURACY direction B (real WLASL videos)
+│   ├── eval_webcam_gap.py     # webcam domain gap: tight vs wide vs cropped
+│   ├── _check_tta.py          # verifies temporal_crops on /api/recognize
+│   └── _check_ids.py          # static DOM id check
+```
+
+---
+
+## API reference
+
+Base URL: `http://127.0.0.1:8000`
+
+| Method | Path | Body | Returns |
+|---|---|---|---|
+| GET | `/api/status` | – | model states, warm-up progress, published accuracies, library stats |
+| POST | `/api/translate` | `{"text": "Hello, how are you?"}` | gloss, animation steps, applied rules, unsupported words, question type |
+| POST | `/api/recognize` | `{"frames": ["data:image/jpeg;base64, …" ×16], "model": "wlasl100"}` | gloss, confidence, top-5, inference time, published accuracy |
+| POST | `/api/model/load` | `{"key": "wlasl2000"}` | starts background download/load |
+| GET | `/api/sentences` | – | the sentence phrasebook |
+| GET | `/api/signs` | – | the full animation library |
+| GET | `/api/vocabulary` | – | all signs grouped into categories |
+
+Error responses always carry a human-readable `detail` message
+(e.g. *"No video frames were received from the browser."*).
+
+---
+
+## Tests
+
+```bash
+# 1) Downloads/loads the weights and runs one real forward pass
+python -m tests.smoke_test
+
+# 2) Full HTTP integration test - start `python run.py` in a second terminal first
+python -m tests.api_test
+#    (ASL_TEST_BASE=http://127.0.0.1:8010 to test a second instance)
+
+# 3) CPU inference timing for different clip lengths
+python tests/bench.py
+
+# 4) ACCURACY, direction A (text -> sign) on held-out ASLG-PC12 rows
+python -m tests.eval_text_to_sign --n 500
+
+# 5) ACCURACY, direction B (sign -> text) on real WLASL videos
+python -m tests.eval_sign_to_text --n 200                 # plain single pass
+python -m tests.eval_sign_to_text --n 200 --box           # signer-bbox crop
+python -m tests.eval_sign_to_text --n 200 --box --crops 3 # + temporal TTA
+
+# 5b) the HONEST number: the official WLASL test split (comparable to the
+#     model card's 56.98%). Needs the split index built once first.
+python -m tools.build_official_split                      # writes the index
+python -m tests.eval_sign_to_text --official test --box --crops 3
+
+# 5c) the webcam domain gap: tight vs wide vs crop-recovered
+python -m tests.eval_webcam_gap --n 60
+
+# 6) static check: every DOM id used by app.js exists in index.html
+python -m tests._check_ids
+
+# 7) verify the temporal_crops plumbing on /api/recognize (server must run)
+python -m tests._check_tta
+
+# 8) regenerate + validate the Colab training notebook
+python -m tools.make_colab_notebook
+python -m tools.check_notebook
+```
+
+Current results on the development machine: smoke test ✅, **19/19 API checks ✅**
+(including a real prediction ≈8.4 s warm on CPU), and the UI verified in
+Chromium (translation, rules, steps, model dashboard, vocabulary, prediction
+panel, history table).
+
+Measured accuracy is reported in [Pretrained model details (honest
+numbers)](#pretrained-model-details-honest-numbers) and
+[Datasets & sources](#datasets--sources).
+
+---
+
+## Limitations (please read)
+
+* **The avatar is a stylised 3D teaching aid, not a certified interpreter.**
+  Signs are parametric (handshape + location + movement + palm orientation)
+  written from common ASL references; important signs should be checked with a
+  fluent signer. Facial grammar (eyebrows for question types) is approximated.
+* **Recognition accuracy is what the published model achieves** (57 % top-1 /
+  82 % top-5 for WLASL-100). It will make mistakes – that is the real number,
+  and it is displayed in the UI.
+* **Vocabulary is bounded by the datasets:** Feature B recognizes exactly the
+  glosses of the selected WLASL checkpoint (100 or 2000); Feature A animates
+  exactly the 285 library signs + 26 letters. Unsupported input is reported or
+  fingerspelled – never faked.
+* **CPU inference takes ~5–8 seconds** per clip (no GPU required). An NVIDIA
+  GPU + `pip install torch` (CUDA build) makes it much faster.
+* **Speech input/output needs Chrome or Edge** (Web Speech API). Typing and
+  reading work in any browser.
+* **WLASL weights are CC-BY-NC-4.0** – non-commercial use only.
+* This is an **educational project**, not a medical/accessibility service.
+
+---
+
+## Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| `python: command not found` / Python too old | Install Python 3.10+ from <https://python.org> |
+| `streamlit`/`uvicorn` not found after install | Use the virtual environment, or `python -m uvicorn backend.app:app` |
+| `import torch` fails with `[WinError 126] … shm.dll` | Install **Microsoft Visual C++ Redistributable 2015–2022**, then retry (on some machines the file `vcruntime140_threads.dll` is only present after this install) |
+| Every request returns 500 mentioning `get_logger()` | `pip install "opentelemetry-api>=1.44,<1.46"` (pinned in `requirements.txt`) |
+| Model download fails | Check the internet connection, delete the folder `models/Shawon16__…` and restart – it re-downloads. The UI shows the exact error. |
+| Microphone button says permission denied | Allow microphone access for `http://127.0.0.1:8000` in the browser's site settings |
+| Camera button says permission denied | Allow camera access, and close other apps that may be using the webcam |
+| Avatar stage says the engine is missing | Make sure `frontend/js/avatar.js` and `frontend/js/signplayer.js` exist, then hard-refresh (Ctrl+F5) |
+| Predictions look random on static images | The model expects a **video clip of a real sign**; hold the sign steady during the 2.5 s recording |
+
+---
+
+## License notes
+
+* Project code: educational use.
+* WLASL VideoMAE weights: **CC-BY-NC-4.0** (see each model card).
+* Three.js: MIT. MediaPipe models (if used): Apache-2.0.

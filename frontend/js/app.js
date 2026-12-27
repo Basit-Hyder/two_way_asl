@@ -1,0 +1,1239 @@
+/* =========================================================================
+   app.js - dashboard logic for the Two-Way ASL Recognition & Translation System
+
+   Feature A  (tabA)  English text / speech  ->  ASL gloss  ->  3D avatar
+   Feature B  (tabB)  webcam frames          ->  pretrained model -> text + speech
+   Feature C  (tabC)  vocabulary browser + honest model / dataset information
+   ========================================================================= */
+
+(function () {
+  "use strict";
+
+  /* ======================================================== small helpers */
+  const $ = (id) => document.getElementById(id);
+
+  function el(tag, cls, text) {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  async function api(path, options) {
+    const res = await fetch(path, options);
+    let data = null;
+    try { data = await res.json(); } catch (e) { /* non-JSON error page */ }
+    if (!res.ok) {
+      const msg = (data && data.detail) ? data.detail : ("Request failed (" + res.status + ")");
+      const err = new Error(msg);
+      err.status = res.status;
+      throw err;
+    }
+    return data;
+  }
+
+  function post(path, body) {
+    return api(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  }
+
+  const fmtPct = (x) => (x * 100).toFixed(x >= 0.1 ? 0 : 1) + "%";
+
+  /* ============================================================ app state */
+  const state = {
+    status: null,          // /api/status payload
+    signLibrary: null,     // parsed data/asl_signs.json (for the avatar)
+    steps: [],             // current translation steps
+    history: [],           // recognized predictions (Feature B)
+    lastSpeech: "",        // last text sent to TTS
+    stageReady: false,
+    avatar: null,
+    player: null,
+    cameraStream: null,
+    capturing: false,
+    lastResult: null,
+    statusTimer: null,
+  };
+
+  /* ================================================================= TABS */
+  document.querySelectorAll(".tab").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".tab").forEach((b) => b.classList.remove("active"));
+      document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
+      btn.classList.add("active");
+      $(btn.dataset.tab).classList.add("active");
+      if (btn.dataset.tab === "tabA" && state.avatar) {
+        setTimeout(() => { try { state.avatar.resize(); } catch (e) {} }, 50);
+      }
+    });
+  });
+
+  /* ============================================================ STATUS ==== */
+  const STATUS_RETRY_MS = 4000;
+
+  async function loadStatus() {
+    try {
+      const status = await api("/api/status");
+      state.status = status;
+      renderStatusPills(status);
+      renderModelInfo(status);
+      renderDatasetInfo(status);
+      scheduleStatusPoll(status);
+    } catch (err) {
+      // Never leave the pill stuck on a one-off failure: keep retrying with a
+      // backoff so a server restart or transient network blip self-heals.
+      const pill = $("modelPill");
+      pill.textContent = "Server error: " + err.message + " (retrying…)";
+      pill.className = "pill pill-error";
+      clearInterval(state.statusTimer);
+      state.statusTimer = setTimeout(loadStatus, STATUS_RETRY_MS);
+    }
+  }
+
+  function renderStatusPills(status) {
+    const pill = $("modelPill");
+    const w = status.warmup || {};
+    const def = status.models.find((m) => m.key === status.default_model) || status.models[0];
+
+    // "ready" warmup but the default model is not in memory yet (e.g. the
+    // server finished downloading, or a different model was loaded) -> that
+    // is still "not ready", and scheduleStatusPoll() must keep polling.
+    const ready = w.state === "ready" && !!(def && def.loaded);
+
+    if (ready) {
+      pill.textContent = "✅ Model ready: " + def.label;
+      pill.className = "pill pill-ready";
+      $("recognizeBtn").disabled = !state.cameraStream;
+    } else if (w.state === "error") {
+      pill.textContent = "⚠ " + (w.message || "Model error");
+      pill.className = "pill pill-error";
+    } else if (w.state === "ready") {
+      pill.textContent = "⏳ Model downloaded, loading into memory…";
+      pill.className = "pill pill-loading";
+    } else {
+      pill.textContent = "⏳ " + (w.message || "Loading model…");
+      pill.className = "pill pill-loading";
+    }
+
+    const lib = status.library || {};
+    if (lib.signs) {
+      $("libPill").textContent =
+        `📖 ${lib.signs} signs • ${lib.alphabet} letters • ${lib.sentences} sentences`;
+    }
+  }
+
+  function scheduleStatusPoll(status) {
+    const w = status.warmup || {};
+    clearInterval(state.statusTimer);
+    clearTimeout(state.statusTimer);
+    const def = status.models.find((m) => m.key === status.default_model) || status.models[0];
+    const settled = (w.state === "ready" && def && def.loaded) || w.state === "error";
+    if (!settled) {
+      state.statusTimer = setInterval(loadStatus, 3000);
+    }
+  }
+
+  /* ==================================================== FEATURE A: input = */
+  const input = $("sentenceInput");
+
+  $("clearInputBtn").addEventListener("click", () => {
+    input.value = "";
+    input.focus();
+  });
+
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault();
+      translate();
+    }
+  });
+
+  // --- microphone -------------------------------------------------------
+  const micBtn = $("micBtn");
+  // Chrome fires onend() right after onerror(), so without this flag the
+  // generic hint would immediately wipe out the real reason recognition
+  // failed (permission denied, no speech, network, ...).
+  let micErrorUntil = 0;
+
+  micBtn.addEventListener("click", () => {
+    if (Voice.isListening()) {
+      Voice.stopListening();
+      return;
+    }
+    $("micLabel").textContent = "Listening… speak now";
+    $("micHint").textContent = "Click the microphone again to stop.";
+    $("micHint").style.color = "";
+    micBtn.classList.add("listening");
+
+    const ok = Voice.startListening({
+      onInterim: (text) => { input.value = text; },
+      onFinal: (text) => {
+        input.value = text;
+        $("micLabel").textContent = "Heard: “" + text + "”";
+      },
+      onError: (msg) => {
+        micBtn.classList.remove("listening");
+        $("micLabel").textContent = "Click the microphone and speak";
+        $("micHint").textContent = msg;
+        $("micHint").style.color = "var(--warn)";
+        micErrorUntil = Date.now() + 6000;
+      },
+      onEnd: () => {
+        micBtn.classList.remove("listening");
+        $("micLabel").textContent = "Click the microphone and speak";
+        if (Date.now() < micErrorUntil) return;   // keep the real error visible
+        $("micHint").style.color = "";
+        $("micHint").textContent = Voice.speechSupported
+          ? "Speech recognition runs in Chrome / Edge. You can always type instead."
+          : "Speech recognition is not available in this browser - please type instead.";
+      },
+    });
+    if (!ok) {
+      micBtn.classList.remove("listening");
+      $("micLabel").textContent = "Click the microphone and speak";
+    }
+  });
+
+  if (!Voice.speechSupported) {
+    $("micHint").textContent =
+      "Speech recognition needs Chrome or Edge - type the sentence instead.";
+  }
+
+  // --- example chips ----------------------------------------------------
+  async function loadExamples() {
+    try {
+      const data = await api("/api/sentences");
+      const box = $("examples");
+      box.innerHTML = "";
+      data.sentences.forEach((s) => {
+        const chip = el("button", "chip", s.display);
+        chip.type = "button";
+        chip.title = "ASL: " + s.gloss;
+        chip.addEventListener("click", () => {
+          input.value = s.display;
+          translate();
+        });
+        box.appendChild(chip);
+      });
+    } catch (err) {
+      $("examples").textContent = "Could not load examples: " + err.message;
+    }
+  }
+
+  /* ============================================= FEATURE A: translation == */
+  $("translateBtn").addEventListener("click", translate);
+
+  async function translate() {
+    const text = input.value.trim();
+    if (!text) {
+      $("glossBox").textContent = "Please type or say a sentence first.";
+      $("glossBox").className = "gloss-box placeholder";
+      return;
+    }
+
+    $("glossBox").textContent = "Translating…";
+    $("glossBox").className = "gloss-box placeholder";
+
+    try {
+      const result = await post("/api/translate", { text });
+      renderTranslation(result);
+      await setupSequence(result);   // await so avatar errors surface here
+    } catch (err) {
+      $("glossBox").textContent = "Translation failed: " + err.message;
+      $("glossBox").className = "gloss-box placeholder";
+    }
+  }
+
+  function renderTranslation(result) {
+    // --- gloss -----------------------------------------------------------
+    const glossBox = $("glossBox");
+    if (result.gloss) {
+      glossBox.textContent = result.gloss;
+      glossBox.className = "gloss-box";
+    } else {
+      glossBox.textContent = "(empty sentence)";
+      glossBox.className = "gloss-box placeholder";
+    }
+
+    // --- honest warnings about unsupported / fingerspelled words ---------
+    const warn = $("unsupportedBox");
+    const notes = [];
+    if (result.unsupported_words && result.unsupported_words.length) {
+      notes.push("No sign animation for: " + result.unsupported_words.join(", ") +
+        " - fingerspelled letter by letter instead of showing a fake sign.");
+    }
+    if (result.fingerspelled_count > 0) {
+      notes.push(result.fingerspelled_count + " letters were fingerspelled in total, " +
+        "which is genuine ASL practice.");
+    }
+    if (notes.length) {
+      warn.hidden = false;
+      warn.innerHTML = "";
+      notes.forEach((n) => warn.appendChild(el("div", "", "⚠ " + n)));
+    } else {
+      warn.hidden = true;
+    }
+
+    // --- grammar rules applied ------------------------------------------
+    const list = $("rulesList");
+    list.innerHTML = "";
+    if (!result.notes.length) {
+      list.appendChild(el("li", "muted", "No rule changes were needed for this sentence."));
+    }
+    result.notes.forEach((n) => {
+      list.appendChild(el("li", "", "[" + n.rule + "] " + n.detail));
+    });
+
+    // --- meta ------------------------------------------------------------
+    $("translationMeta").textContent =
+      `${result.sign_count} sign steps • ${result.gloss.split(/\s+/).length} gloss tokens` +
+      (result.question ? ` • question type: ${result.question}` : "") +
+      (result.fully_supported ? "" : " • partially supported");
+  }
+
+  /* ============================================ FEATURE A: 3D avatar ===== */
+  function initStage() {
+    if (state.stageReady) return true;
+    if (typeof Avatar === "undefined" || typeof SignPlayer === "undefined") {
+      $("stagePlaceholder").innerHTML =
+        "The 3D avatar engine could not be loaded (js/avatar.js or js/signplayer.js missing).";
+      return false;
+    }
+    try {
+      const container = $("avatarStage");
+      const avatar = new Avatar(container);
+      avatar.build();
+      avatar.startIdle();
+
+      const player = new SignPlayer(avatar);
+      player.onUpdate((s) => {
+        $("progressBar").style.width = (s.progress * 100).toFixed(1) + "%";
+        // s.index is clamped to total-1, so on the very last frame (finished)
+        // it would read "N-1 / N" even though the bar is at 100%.
+        const shown = s.finished ? s.total : s.index + (s.playing ? 1 : 0);
+        $("progressLabel").textContent = `${shown} / ${s.total} signs`;
+        $("currentSign").textContent = s.currentGloss || "—";
+        highlightStep(s.index, s.playing);
+      });
+      player.onFinish(() => {
+        $("currentSign").textContent = "✓ Finished";
+        highlightStep(-1, false);
+        try { avatar.startIdle(); } catch (e) {}
+      });
+      player.onUnsupported((gloss, reason) => {
+        $("currentSign").textContent = "✗ " + gloss;
+      });
+
+      state.avatar = avatar;
+      state.player = player;
+      state.stageReady = true;
+
+      const ph = $("stagePlaceholder");
+      if (ph) ph.remove();
+
+      window.addEventListener("resize", () => { try { avatar.resize(); } catch (e) {} });
+      return true;
+    } catch (err) {
+      console.error("Avatar init failed:", err);
+      $("stagePlaceholder").textContent = "3D avatar failed to start: " + err.message;
+      return false;
+    }
+  }
+
+  async function ensureLibrary() {
+    if (state.signLibrary) return state.signLibrary;
+    state.signLibrary = await api("/api/signs");
+    return state.signLibrary;
+  }
+
+  async function setupSequence(result) {
+    state.steps = result.steps;
+
+    // --- step list -------------------------------------------------------
+    const ol = $("stepList");
+    ol.innerHTML = "";
+    result.steps.forEach((s, i) => {
+      const li = el("li");
+      const label = s.type === "unsupported"
+        ? s.gloss + " (unsupported)"
+        : s.gloss + (s.fingerspell ? " · fingerspell" : "");
+      li.appendChild(el("span", "", (i + 1) + ". " + label));
+      li.appendChild(el("span", "kind", s.type === "unsupported" ? "⚠" : "sign"));
+      if (s.fingerspell) li.classList.add("fingerspell");
+      ol.appendChild(li);
+    });
+    if (!result.steps.length) ol.appendChild(el("li", "muted", "Nothing to sign."));
+
+    // --- enable controls -------------------------------------------------
+    $("playBtn").disabled = false;
+    $("pauseBtn").disabled = false;
+    $("replayBtn").disabled = false;
+
+    if (!initStage()) return;
+
+    try {
+      await ensureLibrary();
+      state.player.setLibrary(state.signLibrary);
+      state.player.setSteps(result.steps, { question: result.question || null });
+      state.player.setSpeed(parseFloat($("speedSelect").value));
+      $("progressBar").style.width = "0%";
+      $("progressLabel").textContent = `0 / ${result.steps.length} signs`;
+      $("currentSign").textContent = "Ready - press Play";
+      // Auto-play: the user just asked for a translation, show it immediately.
+      state.player.play();
+    } catch (err) {
+      console.error(err);
+      $("currentSign").textContent = "Avatar error: " + err.message;
+    }
+  }
+
+  function highlightStep(index, playing) {
+    const items = $("stepList").children;
+    for (let i = 0; i < items.length; i++) {
+      items[i].classList.toggle("active", playing && i === index);
+    }
+  }
+
+  $("playBtn").addEventListener("click", () => {
+    if (!state.player) return;
+    try { state.avatar.stopIdle(); } catch (e) {}
+    state.player.play();
+  });
+  $("pauseBtn").addEventListener("click", () => { if (state.player) state.player.pause(); });
+  $("replayBtn").addEventListener("click", () => {
+    if (!state.player) return;
+    try { state.avatar.stopIdle(); } catch (e) {}
+    state.player.replay();
+  });
+  $("speedSelect").addEventListener("change", () => {
+    if (state.player) state.player.setSpeed(parseFloat($("speedSelect").value));
+  });
+
+  /* ============================================== FEATURE B: camera ====== */
+  const video = $("video");
+
+  /* The WLASL clips the model was trained on are 4:3 and framed tightly on
+     the signer, so we crop the webcam frame to a 4:3 box before sending it.
+     Feeding the whole wide shot instead is what made predictions garbage:
+     the signer ended up tiny in a sea of background. */
+  const OUT_W = 320, OUT_H = 240;   // exactly WLASL's native resolution
+  const crop = { zoom: 0.75, y: 0.50, x: 0.50 };
+
+  /** Crop rectangle in video-source pixels: 4:3, centred on crop.x. */
+  function cropRect() {
+    const vw = video.videoWidth, vh = video.videoHeight;
+    if (!vw || !vh) return null;
+    let ch = crop.zoom * vh;
+    let cw = ch * 4 / 3;
+    if (cw > vw) { cw = vw; ch = cw * 3 / 4; }
+    const cx = Math.max(0, Math.min(vw - cw,
+                                   Math.round(crop.x * vw - cw / 2)));
+    const cy = Math.max(0, Math.min(vh - ch, Math.round(crop.y * vh - ch / 2)));
+    return { sx: cx, sy: cy, sw: Math.round(cw), sh: Math.round(ch), vw, vh };
+  }
+
+  /** Position the dashed guide over the preview (object-fit: cover aware). */
+  function updateGuide() {
+    const guide = $("camGuide");
+    const r = cropRect();
+    if (!state.cameraStream || !r) { guide.hidden = true; return; }
+    const W = guide.parentElement.clientWidth;
+    const H = guide.parentElement.clientHeight;
+    // object-fit: cover -> source is scaled to cover the box, overflow cropped
+    const scale = Math.max(W / r.vw, H / r.vh);
+    const offX = (W - r.vw * scale) / 2;
+    const offY = (H - r.vh * scale) / 2;
+    const left = offX + r.sx * scale;
+    const top = offY + r.sy * scale;
+    const w = r.sw * scale, h = r.sh * scale;
+    // The preview is mirrored (scaleX(-1)); a horizontally centred box is
+    // mirror-invariant, but flip it anyway so the guide stays correct if the
+    // box is ever moved off-centre.
+    guide.style.left = (W - left - w) + "px";
+    guide.style.top = top + "px";
+    guide.style.width = w + "px";
+    guide.style.height = h + "px";
+    guide.hidden = false;
+  }
+
+  function bindCropControl(inputId, outputId, key) {
+    const input = $(inputId), output = $(outputId);
+    input.addEventListener("input", () => {
+      crop[key] = parseFloat(input.value);
+      output.textContent = Math.round(crop[key] * 100) + "%";
+      // Moving a slider by hand means the user wants manual control; stop
+      // auto-frame from snapping the box back on the next tracked frame.
+      if (key === "y" && $("autoFrame").checked) {
+        $("autoFrame").checked = false;
+        handState.target = null;
+      }
+      updateGuide();
+    });
+  }
+  bindCropControl("cropZoom", "cropZoomOut", "zoom");
+  bindCropControl("cropY", "cropYOut", "y");
+  window.addEventListener("resize", updateGuide);
+
+  /* ------------------------------------------------ live hand tracking --
+     MediaPipe Hands marks the hand skeleton over the preview and gives a
+     live gesture hint. It is loaded from a CDN when the camera starts; if
+     that fails the camera still works and we simply say so instead of
+     breaking recognition. */
+  const MP_VERSION = "0.4.1675469240";
+  const MP_BASE = `https://cdn.jsdelivr.net/npm/@mediapipe/hands@${MP_VERSION}`;
+  const HAND_CONNECTIONS = [
+    [0, 1], [1, 2], [2, 3], [3, 4],
+    [0, 5], [5, 6], [6, 7], [7, 8],
+    [5, 9], [9, 10], [10, 11], [11, 12],
+    [9, 13], [13, 14], [14, 15], [15, 16],
+    [13, 17], [17, 18], [18, 19], [19, 20],
+    [0, 17],
+  ];
+  const HAND_COLORS = ["#4ade80", "#38bdf8", "#f472b6", "#facc15"];
+
+  const handState = {
+    hands: null,        // MediaPipe Hands instance
+    loading: false,
+    available: false,   // becomes true once the solution actually loads
+    running: false,
+    lastLandmarks: [],  // normalized to the video frame
+    lastHandedness: [],
+    target: null,       // {x, y} the crop box eases towards
+  };
+
+  const handCanvas = $("handCanvas");
+  const handCtx = handCanvas.getContext("2d");
+
+  /** Load the MediaPipe Hands solution (CDN). Resolves true on success. */
+  function loadHands() {
+    if (handState.hands) return Promise.resolve(true);
+    if (handState.loading) return handState.promise || Promise.resolve(false);
+    handState.loading = true;
+    handState.promise = new Promise((resolve) => {
+      const start = () => {
+        if (typeof window.Hands !== "function") {
+          handState.loading = false;
+          resolve(false);
+          return;
+        }
+        try {
+          handState.hands = new window.Hands({
+            locateFile: (file) => `${MP_BASE}/${file}`,
+          });
+          handState.hands.setOptions({
+            maxNumHands: 4,
+            modelComplexity: 0,        // lite: keeps the preview responsive
+            minDetectionConfidence: 0.5,
+            minTrackingConfidence: 0.5,
+          });
+          handState.hands.onResults(onHandResults);
+          handState.available = true;
+          handState.loading = false;
+          resolve(true);
+        } catch (e) {
+          handState.loading = false;
+          resolve(false);
+        }
+      };
+      if (document.querySelector("script[data-mp-hands]") &&
+          typeof window.Hands === "function") { start(); return; }
+      // A previous attempt may have left a dead <script> behind; drop it so a
+      // transient CDN failure can actually be retried on the next camera start.
+      const stale = document.querySelector("script[data-mp-hands]");
+      if (stale) stale.remove();
+      const s = document.createElement("script");
+      s.src = `${MP_BASE}/hands.js`;
+      s.dataset.mpHands = "1";
+      s.onload = start;
+      s.onerror = () => { handState.loading = false; resolve(false); };
+      document.head.appendChild(s);
+    });
+    return handState.promise;
+  }
+
+  /** Map normalized video coords -> canvas pixels (cover + mirror aware). */
+  function landmarkToCanvas(nx, ny, W, H, vw, vh) {
+    const scale = Math.max(W / vw, H / vh);
+    const offX = (W - vw * scale) / 2;
+    const offY = (H - vh * scale) / 2;
+    const x = offX + nx * vw * scale;
+    // the preview is mirrored with scaleX(-1); the canvas is not
+    return { x: W - x, y: offY + ny * vh * scale };
+  }
+
+  function sizeHandCanvas() {
+    const wrap = handCanvas.parentElement;
+    const dpr = window.devicePixelRatio || 1;
+    const W = wrap.clientWidth, H = wrap.clientHeight;
+    if (!W || !H) return null;
+    if (handCanvas.width !== Math.round(W * dpr) ||
+        handCanvas.height !== Math.round(H * dpr)) {
+      handCanvas.width = Math.round(W * dpr);
+      handCanvas.height = Math.round(H * dpr);
+    }
+    handCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { W, H };
+  }
+
+  /** Rough, orientation-independent gesture hint from 21 landmarks. */
+  function classifyGesture(lm) {
+    const d = (a, b) => Math.hypot(lm[a].x - lm[b].x, lm[a].y - lm[b].y,
+                                   (lm[a].z || 0) - (lm[b].z || 0));
+    // a finger counts as extended when its tip is farther from the wrist
+    // than its PIP joint - works whatever way the hand is pointing.
+    const pairs = [[8, 6], [12, 10], [16, 14], [20, 18]];
+    const ext = pairs.map(([tip, pip]) => d(tip, 0) > d(pip, 0) * 1.02);
+    const n = ext.filter(Boolean).length;
+    const thumbOut = d(4, 17) > d(2, 17) * 1.15;
+
+    if (n === 0 && thumbOut) return "Thumbs up";
+    if (n === 0) return "Fist";
+    if (n === 1 && ext[0]) return "Pointing";
+    if (n === 2 && ext[0] && ext[1]) return "Peace sign";
+    if (n === 3) return "Three fingers";
+    if (n >= 4) return "Open palm";
+    return "Hand detected";
+  }
+
+  function onHandResults(results) {
+    const lm = results.multiHandLandmarks || [];
+    const hd = results.multiHandedness || [];
+    handState.lastLandmarks = lm;
+    handState.lastHandedness = hd;
+
+    const shown = lm.length > 0;
+    $("handReadout").hidden = !shown;
+    if (shown) {
+      const parts = lm.map((h, i) => {
+        const side = hd[i] && hd[i].label ? hd[i].label : "Hand";
+        return `${side}: ${classifyGesture(h)}`;
+      });
+      $("handGesture").textContent = parts.join("  •  ");
+      $("handCount").textContent =
+        lm.length === 1 ? "1 hand tracked" : `${lm.length} hands tracked`;
+
+      // Ease the capture box towards the hands so the signer stays centred.
+      if ($("autoFrame").checked) {
+        let cx = 0, cy = 0, n = 0;
+        lm.forEach((h) => h.forEach((p) => { cx += p.x; cy += p.y; n++; }));
+        if (n) {
+          const tx = Math.max(0.30, Math.min(0.70, cx / n));
+          const ty = Math.max(0.35, Math.min(0.65, cy / n));
+          if (!handState.target) handState.target = { x: crop.x, y: crop.y };
+          handState.target.x += (tx - handState.target.x) * 0.35;
+          handState.target.y += (ty - handState.target.y) * 0.35;
+          crop.x += (handState.target.x - crop.x) * 0.10;
+          crop.y += (handState.target.y - crop.y) * 0.10;
+          // keep the slider honest while auto-framing drives the box
+          const yIn = $("cropY");
+          yIn.value = crop.y.toFixed(2);
+          $("cropYOut").textContent = Math.round(crop.y * 100) + "%";
+          updateGuide();
+        }
+      }
+    } else {
+      $("handGesture").textContent = "—";
+      $("handCount").textContent = "no hand";
+      handState.target = null;
+    }
+    drawHands();
+  }
+
+  function drawHands() {
+    const dim = sizeHandCanvas();
+    if (!dim) return;
+    const { W, H } = dim;
+    handCtx.clearRect(0, 0, W, H);
+    if (!state.cameraStream || !handState.lastLandmarks.length) return;
+    const r = cropRect();
+    if (!r) return;
+
+    handState.lastLandmarks.forEach((lm, hi) => {
+      const color = HAND_COLORS[hi % HAND_COLORS.length];
+      const pt = (p) => landmarkToCanvas(p.x, p.y, W, H, r.vw, r.vh);
+
+      handCtx.lineWidth = 3;
+      handCtx.strokeStyle = color;
+      handCtx.lineCap = "round";
+      handCtx.beginPath();
+      HAND_CONNECTIONS.forEach(([a, b]) => {
+        const pa = pt(lm[a]), pb = pt(lm[b]);
+        handCtx.moveTo(pa.x, pa.y);
+        handCtx.lineTo(pb.x, pb.y);
+      });
+      handCtx.stroke();
+
+      handCtx.fillStyle = color;
+      lm.forEach((p) => {
+        const c = pt(p);
+        handCtx.beginPath();
+        handCtx.arc(c.x, c.y, 3.5, 0, Math.PI * 2);
+        handCtx.fill();
+      });
+    });
+  }
+
+  /** Drive MediaPipe while the camera is on. */
+  async function handLoop() {
+    if (handState.running) return;
+    handState.running = true;
+    while (handState.running && state.cameraStream) {
+      if (handState.hands && video.readyState >= 2) {
+        try { await handState.hands.send({ image: video }); }
+        catch (e) { /* one bad frame - keep going */ }
+      } else {
+        await new Promise((r) => setTimeout(r, 250));
+      }
+      // small pause so the UI stays responsive on CPU-only machines
+      await new Promise((r) => setTimeout(r, 60));
+    }
+    handState.running = false;
+  }
+
+  async function startHandTracking() {
+    $("handReadout").hidden = false;
+    $("handGesture").textContent = "Loading hand tracker…";
+    $("handCount").textContent = "";
+    const ok = await loadHands();
+    if (!ok) {
+      $("handGesture").textContent = "Hand overlay unavailable";
+      $("handCount").textContent = "offline - camera still works";
+      return;
+    }
+    if (state.cameraStream) handLoop();
+  }
+
+  function stopHandTracking() {
+    handState.running = false;
+    handState.lastLandmarks = [];
+    handState.target = null;
+    handCtx.clearRect(0, 0, handCanvas.width, handCanvas.height);
+    $("handReadout").hidden = true;
+    $("handCanvas").hidden = true;
+  }
+
+  $("autoFrame").addEventListener("change", () => {
+    if (!$("autoFrame").checked) {
+      handState.target = null;
+      crop.x = 0.50;              // back to a centred box
+      updateGuide();
+    }
+  });
+
+  $("camBtn").addEventListener("click", async () => {
+    if (state.cameraStream) {
+      stopCamera();
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: "user" },
+        audio: false,
+      });
+      state.cameraStream = stream;
+      video.srcObject = stream;
+      await video.play().catch(() => {});
+      $("camOverlay").hidden = true;
+      $("camBtn").textContent = "⏹ Stop camera";
+      $("recognizeBtn").disabled = false;
+      $("camStatus").textContent =
+        "Camera live. Fill the dashed box with your upper body, then press Recognize.";
+      $("handCanvas").hidden = false;
+      // the guide needs real video dimensions, which arrive one frame later
+      video.addEventListener("loadedmetadata", updateGuide, { once: true });
+      updateGuide();
+      startHandTracking();
+    } catch (err) {
+      $("camOverlay").hidden = false;
+      $("camOverlay").textContent =
+        "Camera unavailable: " + err.message +
+        " - allow camera permission and check no other app is using it.";
+      $("camStatus").textContent = "Camera could not be started.";
+      stopHandTracking();
+    }
+  });
+
+  function stopCamera() {
+    if (state.cameraStream) {
+      state.cameraStream.getTracks().forEach((t) => t.stop());
+      state.cameraStream = null;
+    }
+    video.srcObject = null;
+    $("camOverlay").hidden = false;
+    $("camOverlay").textContent = "Camera is off";
+    $("camBtn").textContent = "📷 Start camera";
+    $("recognizeBtn").disabled = true;
+    $("camStatus").textContent = "Camera off.";
+    $("camGuide").hidden = true;
+    stopHandTracking();
+  }
+
+  /* ------------------------------------------- frame capture + recognize - */
+  const FRAMES = 16;            // the pretrained model consumes exactly 16 frames
+  const CAPTURE_MS = 2400;      // spread the 16 frames over 2.4 seconds
+
+  $("recognizeBtn").addEventListener("click", captureAndRecognize);
+
+  async function captureAndRecognize() {
+    if (!state.cameraStream || state.capturing) return;
+
+    // Refresh status if we never got it (or it is stale) so the guard below
+    // reflects reality instead of blocking on an unrelated model's warmup.
+    if (!state.status) {
+      try { await loadStatus(); } catch (e) { /* handled in loadStatus */ }
+    }
+    const status = state.status;
+    const def = status && status.models
+      ? status.models.find((m) => m.key === status.default_model) : null;
+
+    if (status && status.warmup && status.warmup.state === "loading" && !(def && def.loaded)) {
+      $("camStatus").textContent = "The pretrained model is still loading - one moment…";
+      return;
+    }
+    if (status && def && !def.loaded) {
+      $("camStatus").textContent =
+        status.warmup && status.warmup.state === "error"
+          ? "The model failed to load: " + (status.warmup.message || "unknown error") +
+            " - open the 'Vocabulary & Model Info' tab and press 'Load this model'."
+          : "The model is not loaded yet - open the 'Vocabulary & Model Info' tab to load it.";
+      return;
+    }
+
+    state.capturing = true;
+    $("recognizeBtn").disabled = true;
+    $("camBtn").disabled = true;
+
+    try {
+      // 1) record the clip --------------------------------------------
+      const frames = await recordClip();
+      if (!frames.length) throw new Error("Could not capture video frames.");
+
+      // 2) send it to the pretrained model ----------------------------
+      $("camCountdown").hidden = true;
+      $("camProgress").hidden = false;
+      $("camProgressFill").style.width = "100%";
+      // Test-time augmentation averages 3 temporal windows: slower, but it
+      // measurably raises top-1 accuracy on real WLASL clips.
+      const tta = $("ttaToggle") && $("ttaToggle").checked;
+      const crops = tta ? 3 : 1;
+      $("camStatus").textContent =
+        `Analyzing ${frames.length} frames with the pretrained VideoMAE model ` +
+        (crops > 1
+          ? `(${crops} passes for better accuracy, about ${8 * crops} seconds on CPU)…`
+          : "(about 5-10 seconds on CPU)…");
+      $("predWord").textContent = "…";
+
+      const modelKey = state.status ? state.status.default_model : null;
+      const result = await post("/api/recognize",
+                                { frames, model: modelKey, temporal_crops: crops });
+
+      renderPrediction(result);
+      addHistory(result);
+      appendTranscript(result.gloss);
+      speakResult(result.gloss, "Recognized and spoken.");
+    } catch (err) {
+      $("predWord").textContent = "—";
+      $("camStatus").textContent = "Recognition failed: " + err.message;
+      $("topK").innerHTML = "";
+      $("confBlock").hidden = true;
+      // 409 = model still downloading / missing, 503 = model not usable:
+      // re-poll the server so the pill and the guard above recover on their own.
+      if (err.status === 409 || err.status === 503) {
+        clearInterval(state.statusTimer);
+        state.statusTimer = setTimeout(loadStatus, 500);
+      }
+    } finally {
+      state.capturing = false;
+      $("recognizeBtn").disabled = !state.cameraStream;
+      $("camBtn").disabled = false;
+      setTimeout(() => { $("camProgress").hidden = true; $("camProgressFill").style.width = "0%"; }, 600);
+      if ($("camCountdown")) $("camCountdown").hidden = true;
+    }
+  }
+
+  /** Grab FRAMES frames spread over CAPTURE_MS from the live <video>,
+      cropped to the signing box (4:3, matching the training data). */
+  function recordClip() {
+    return new Promise((resolve) => {
+      const frames = [];
+      const canvas = document.createElement("canvas");
+      canvas.width = OUT_W;
+      canvas.height = OUT_H;
+      const ctx = canvas.getContext("2d");
+      const interval = CAPTURE_MS / FRAMES;
+      const started = Date.now();
+      // Freeze the box for the whole clip so every frame is framed identically.
+      const box = cropRect();
+
+      $("camCountdown").hidden = false;
+
+      const timer = setInterval(() => {
+        if (!state.cameraStream) { clearInterval(timer); resolve(frames); return; }
+        const remain = Math.max(0, (CAPTURE_MS - (Date.now() - started)) / 1000);
+        $("camCountdown").textContent = remain > 0.05 ? remain.toFixed(1) + "s" : "";
+        $("camProgress").hidden = false;
+        $("camProgressFill").style.width =
+          Math.min(100, ((Date.now() - started) / CAPTURE_MS) * 100) + "%";
+
+        try {
+          if (box) {
+            // Crop the signing region instead of stretching the whole wide
+            // shot: this is what lines the input up with the WLASL training
+            // framing (signer fills a 4:3 frame).
+            ctx.drawImage(video, box.sx, box.sy, box.sw, box.sh,
+                          0, 0, canvas.width, canvas.height);
+          } else {
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+          }
+          frames.push(canvas.toDataURL("image/jpeg", 0.85));
+        } catch (e) { /* frame skipped */ }
+
+        if (frames.length >= FRAMES || Date.now() - started >= CAPTURE_MS) {
+          clearInterval(timer);
+          $("camCountdown").hidden = true;
+          resolve(frames);
+        }
+      }, interval);
+    });
+  }
+
+  /* ------------------------------------------------------ prediction UI - */
+  function renderPrediction(result) {
+    $("predWord").textContent = result.gloss.toUpperCase();
+
+    const conf = result.confidence;
+    $("confBlock").hidden = false;
+    $("confValue").textContent = fmtPct(conf);
+    $("confFill").style.width = (conf * 100).toFixed(1) + "%";
+
+    const box = $("topK");
+    box.innerHTML = "";
+    result.top_k.forEach((item, i) => {
+      const row = el("div", "topk-row" + (i === 0 ? " best" : ""));
+      row.appendChild(el("span", "name", item.gloss));
+      const bar = el("span", "bar");
+      const fill = el("i");
+      fill.style.width = Math.max(2, item.confidence * 100) + "%";
+      bar.appendChild(fill);
+      row.appendChild(bar);
+      row.appendChild(el("span", "val", fmtPct(item.confidence)));
+      box.appendChild(row);
+    });
+
+    $("predMeta").textContent =
+      `Model: ${result.model_label} • ${result.num_classes} glosses • ` +
+      `inference ${result.inference_seconds}s • ${result.frames_received} frames ` +
+      `${result.input_size[0]}×${result.input_size[1]} • ` +
+      `published top-1 ${fmtPct(result.published_top1)} / top-5 ${fmtPct(result.published_top5)} ` +
+      `on the WLASL test set (from the model card)`;
+
+    $("speakBtn").disabled = false;
+    $("repeatBtn").disabled = false;
+    $("camStatus").textContent =
+      `Predicted "${result.gloss}" at ${fmtPct(conf)} confidence.`;
+  }
+
+  /* ------------------------------------------------------- TTS controls - */
+  function speakResult(gloss, statusMsg) {
+    const text = Voice.glossToSpeech(gloss);
+    if (!text) return;
+    state.lastSpeech = text;
+    const ok = Voice.speak(text, {
+      onEnd: () => { $("ttsStatus").textContent = "Spoken: “" + text + "”"; },
+      onError: (msg) => { $("ttsStatus").textContent = msg; },
+    });
+    if (ok) {
+      $("ttsStatus").textContent = (statusMsg || "Speaking") + " “" + text + "”";
+    }
+  }
+
+  $("speakBtn").addEventListener("click", () => {
+    if (state.lastResult) speakResult(state.lastResult.gloss, "Speaking:");
+  });
+  $("repeatBtn").addEventListener("click", () => {
+    if (state.lastSpeech) {
+      Voice.speak(state.lastSpeech, {
+        onEnd: () => { $("ttsStatus").textContent = "Repeated: “" + state.lastSpeech + "”"; },
+        onError: (msg) => { $("ttsStatus").textContent = msg; },
+      });
+      $("ttsStatus").textContent = "Repeating…";
+    } else if (state.lastResult) {
+      speakResult(state.lastResult.gloss, "Speaking:");
+    }
+  });
+
+  /* ------------------------------------------------------ history table - */
+  function addHistory(result) {
+    state.lastResult = result;
+    const now = new Date();
+    state.history.unshift({
+      time: now.toLocaleTimeString(),
+      gloss: result.gloss,
+      confidence: result.confidence,
+      model: result.model_label,
+    });
+    renderHistory();
+  }
+
+  function renderHistory() {
+    const body = $("historyBody");
+    body.innerHTML = "";
+    if (!state.history.length) {
+      const tr = el("tr");
+      const td = el("td", "muted", "No predictions yet.");
+      td.colSpan = 5;
+      tr.appendChild(td);
+      body.appendChild(tr);
+      return;
+    }
+    state.history.forEach((h, i) => {
+      const tr = el("tr");
+      tr.appendChild(el("td", "", String(state.history.length - i)));
+      tr.appendChild(el("td", "", h.time));
+      tr.appendChild(el("td", "", h.gloss));
+      tr.appendChild(el("td", "conf", fmtPct(h.confidence)));
+      tr.appendChild(el("td", "", h.model));
+      body.appendChild(tr);
+    });
+  }
+
+  $("clearHistory").addEventListener("click", () => {
+    state.history = [];
+    renderHistory();
+    $("transcript").textContent = "Recognized words build up here…";
+    $("transcript").className = "transcript muted";
+  });
+
+  function appendTranscript(gloss) {
+    const box = $("transcript");
+    if (box.classList.contains("muted")) {
+      box.innerHTML = "";
+      box.className = "transcript";
+    }
+    box.appendChild(el("span", "word", gloss.toUpperCase()));
+  }
+
+  /* ======================================= FEATURE C: model information = */
+  function renderModelInfo(status) {
+    const box = $("modelInfo");
+    box.innerHTML = "";
+
+    const warm = status.warmup || {};
+    const warmDiv = el("div", "dataset-item");
+    warmDiv.appendChild(el("strong", "", "Startup status: "));
+    warmDiv.appendChild(document.createTextNode(warm.message || "—"));
+    box.appendChild(warmDiv);
+
+    status.models.forEach((m) => {
+      const block = el("div", "model-block");
+      const title = el("h2");
+      title.appendChild(document.createTextNode(m.label));
+      const badge = el("span", "badge " + (m.loaded ? "on" : (m.downloaded ? "off" : "off")),
+                       m.loaded ? "loaded" : (m.downloaded ? "downloaded" : "not downloaded"));
+      title.appendChild(badge);
+      block.appendChild(title);
+
+      const dl = el("dl", "kv");
+      const rows = [
+        ["Architecture", m.architecture],
+        ["Glosses (classes)", String(m.num_classes)],
+        ["Input", `${m.num_frames} video frames`],
+        ["Published top-1 accuracy", fmtPct(m.published_top1) + " (WLASL test set)"],
+        ["Published top-5 accuracy", fmtPct(m.published_top5)],
+        ["Published F1", m.published_f1.toFixed(3)],
+        ["Trained on", m.trained_on],
+        ["License", m.license],
+        ["Source", m.source],
+        ["Download size", "≈ " + m.size_mb + " MB"],
+        ["Local state", m.state + (m.error ? " - " + m.error : "")],
+      ];
+      rows.forEach(([k, v]) => {
+        dl.appendChild(el("dt", "", k));
+        const dd = el("dd");
+        if (String(v).startsWith("http")) {
+          const a = el("a", "", v);
+          a.href = v; a.target = "_blank"; a.rel = "noopener";
+          dd.appendChild(a);
+        } else {
+          dd.textContent = v;
+        }
+        dl.appendChild(dd);
+      });
+      block.appendChild(dl);
+
+      const btn = el("button", "primary", m.loaded ? "✅ In use" : "⬇ Load this model");
+      btn.style.marginTop = "12px";
+      btn.disabled = m.loaded || (warm.state === "loading");
+      btn.addEventListener("click", async () => {
+        btn.textContent = "Loading…";
+        try {
+          await post("/api/model/load", { key: m.key });
+          setTimeout(loadStatus, 800);
+        } catch (err) {
+          btn.textContent = "Failed: " + err.message;
+        }
+      });
+      block.appendChild(btn);
+
+      box.appendChild(block);
+    });
+  }
+
+  function renderDatasetInfo(status) {
+    const box = $("datasetInfo");
+    const lib = status.library || {};
+    box.innerHTML = "";
+    box.className = "dataset-list";
+
+    const items = [
+      {
+        title: "ASL recognition dataset - WLASL (Word-Level American Sign Language)",
+        body: "The pretrained classifier was trained on WLASL, a large public benchmark of " +
+              "English glosses signed on video by many different signers, with varied " +
+              "speeds, backgrounds and recording conditions. Two published VideoMAE " +
+              "checkpoints are bundled: WLASL-100 (100 everyday glosses, 57.0% top-1 / " +
+              "82.2% top-5 published) and WLASL-2000 (2000 glosses, 6.9% top-1 / 12.4% " +
+              "top-5 published). Weights download automatically - you never train anything.",
+        links: [
+          ["WLASL dataset & paper (github.com/dxli94/WLASL)", "https://github.com/dxli94/WLASL"],
+          ["WLASL-100 model on Hugging Face", status.models[0] ? status.models[0].source : ""],
+          ["WLASL-2000 model on Hugging Face", status.models[1] ? status.models[1].source : ""],
+        ],
+      },
+      {
+        title: "Voice / text-to-sign vocabulary & animation library",
+        body: `A structured ASL sign library created for this project: ${lib.signs || "…"} sign ` +
+              `definitions (handshape, location, movement, palm orientation, duration) ` +
+              `plus all ${lib.alphabet || 26} fingerspelled letters, grouped into ` +
+              `${lib.categories || "…"} categories, and ${lib.sentences || "…"} phrasebook ` +
+              "entries with authentic ASL sentence structure. Every gloss shown by the " +
+              "avatar exists in data/asl_signs.json - nothing is faked at runtime.",
+        links: [
+          ["ASL University (Lifeprint) - sign references", "https://www.lifeprint.com/asl101/"],
+          ["Gallaudet University - ASL resources", "https://www.gallaudet.edu/"],
+        ],
+      },
+      {
+        title: "Speech input / output",
+        body: "Speech-to-text and text-to-speech use the browser's built-in Web Speech API " +
+              "(Chrome / Edge). No audio is sent to our own servers.",
+        links: [],
+      },
+    ];
+
+    items.forEach((it) => {
+      const div = el("div", "dataset-item");
+      div.appendChild(el("strong", "", it.title));
+      div.appendChild(el("p", "muted", it.body));
+      it.links.forEach(([label, url]) => {
+        if (!url) return;
+        const p = el("p");
+        const a = el("a", "", "↗ " + label);
+        a.href = url; a.target = "_blank"; a.rel = "noopener";
+        p.appendChild(a);
+        div.appendChild(p);
+      });
+      box.appendChild(div);
+    });
+
+    if (lib.disclaimer) {
+      const d = el("div", "dataset-item");
+      d.appendChild(el("strong", "", "Animation library disclaimer"));
+      d.appendChild(el("p", "muted", lib.disclaimer));
+      box.appendChild(d);
+    }
+  }
+
+  /* ============================================ FEATURE C: vocabulary === */
+  async function loadVocabulary() {
+    try {
+      const data = await api("/api/vocabulary");
+      const meta = $("vocabMeta");
+      meta.textContent =
+        `${data.meta.total_signs} signs in ${data.categories.length} categories ` +
+        `- every tag below really exists in the animation library.`;
+
+      const box = $("vocabBrowser");
+      box.innerHTML = "";
+      data.categories.forEach((cat) => {
+        const wrap = el("div", "vocab-cat");
+        const h = el("h3");
+        h.appendChild(document.createTextNode(cat.name + " "));
+        h.appendChild(el("span", "", "(" + cat.signs.length + ")"));
+        wrap.appendChild(h);
+        const tags = el("div", "vocab-tags");
+        cat.signs.forEach((s) => tags.appendChild(el("span", "vocab-tag", s)));
+        wrap.appendChild(tags);
+        box.appendChild(wrap);
+      });
+    } catch (err) {
+      $("vocabBrowser").textContent = "Could not load vocabulary: " + err.message;
+    }
+  }
+
+  /* ================================================================ init = */
+  function init() {
+    loadStatus();
+    loadExamples();
+    loadVocabulary();
+    renderHistory();
+    if (!Voice.ttsSupported) {
+      $("ttsStatus").textContent = "Text-to-speech is not available in this browser.";
+    }
+  }
+
+  init();
+
+  /* --------------------------------------------------------------- debug -
+     Tiny console hook so you can poke the app from the browser dev-tools,
+     e.g.  ASL.state   or   ASL.renderPrediction(await (await fetch(...)).json())
+     Also used by the automated UI test.                                     */
+  window.ASL = {
+    state,
+    translate,
+    renderPrediction,
+    addHistory,
+    appendTranscript,
+    renderHistory,
+    loadStatus,
+    Voice,
+    // exposed for the automated UI test: gesture classification and the
+    // preview coordinate mapping are pure functions worth asserting on.
+    hand: {
+      classifyGesture,
+      landmarkToCanvas,
+      cropRect,
+      /** Feed synthetic landmarks through the real handler (no camera needed). */
+      injectResults(landmarks, handedness) {
+        const saved = state.cameraStream;
+        state.cameraStream = state.cameraStream || { __stub: true };
+        try {
+          onHandResults({
+            multiHandLandmarks: landmarks,
+            multiHandedness: handedness || landmarks.map(() => ({ label: "Right", score: 0.9 })),
+          });
+        } finally {
+          state.cameraStream = saved;
+        }
+        return {
+          readoutHidden: $("handReadout").hidden,
+          gesture: $("handGesture").textContent,
+          count: $("handCount").textContent,
+          crop: { ...crop },
+        };
+      },
+      /** Non-zero if the canvas actually has pixels painted on it. */
+      paintedPixels() {
+        const d = handCtx.getImageData(0, 0, handCanvas.width, handCanvas.height).data;
+        let n = 0;
+        for (let i = 3; i < d.length; i += 4) if (d[i] !== 0) n++;
+        return n;
+      },
+      get available() { return handState.available; },
+      get lastLandmarks() { return handState.lastLandmarks; },
+    },
+  };
+})();

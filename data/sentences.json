@@ -1,0 +1,182 @@
+{
+  "hello how are you": {
+    "display": "Hello, how are you?",
+    "gloss": "HELLO YOU HOW",
+    "question": "yes_no",
+    "note": "Greeting first, then topic YOU, then HOW at the end with raised eyebrows (ASL question structure)."
+  },
+  "hello": {
+    "display": "Hello",
+    "gloss": "HELLO",
+    "question": null,
+    "note": "Single sign: flat hand salutes outward from the forehead."
+  },
+  "how are you": {
+    "display": "How are you?",
+    "gloss": "YOU HOW",
+    "question": "wh",
+    "note": "Copula 'are' dropped; HOW moves to the end of the sentence."
+  },
+  "my name is ahmed": {
+    "display": "My name is Ahmed.",
+    "gloss": "MY NAME AHMED",
+    "question": null,
+    "note": "Possessive MY before NAME; 'is' dropped; AHMED has no standard sign so it is fingerspelled."
+  },
+  "thank you for helping me": {
+    "display": "Thank you for helping me.",
+    "gloss": "YOU HELP ME THANK-YOU",
+    "question": null,
+    "note": "ASL puts the reason first (YOU HELP ME) and the reaction last (THANK-YOU)."
+  },
+  "thank you very much": {
+    "display": "Thank you very much.",
+    "gloss": "THANK-YOU MANY",
+    "question": null,
+    "note": "'Very much' becomes the intensifier MANY, signed after THANK-YOU."
+  },
+  "i am going to school": {
+    "display": "I am going to school.",
+    "gloss": "ME GO SCHOOL",
+    "question": null,
+    "note": "'am' and 'to' are dropped (ASL has no 'to be'); ME comes first as the topic."
+  },
+  "i am going to university": {
+    "display": "I am going to university.",
+    "gloss": "ME GO UNIVERSITY",
+    "question": null,
+    "note": "'am' and 'to' dropped; GO is an index-finger arc forward."
+  },
+  "what is your name": {
+    "display": "What is your name?",
+    "gloss": "YOUR NAME WHAT",
+    "question": "wh",
+    "note": "Possessive YOUR before NAME; WHAT moves to the end with furrowed brows."
+  },
+  "i need some help": {
+    "display": "I need some help.",
+    "gloss": "ME NEED HELP",
+    "question": null,
+    "note": "'some' dropped as a filler word."
+  },
+  "please help me": {
+    "display": "Please help me.",
+    "gloss": "PLEASE HELP ME",
+    "question": null,
+    "note": "PLEASE circles on the chest, then HELP, then point to ME."
+  },
+  "can you please help me": {
+    "display": "Can you please help me?",
+    "gloss": "YOU PLEASE HELP ME",
+    "question": "yes_no",
+    "note": "'Can' is an English helper verb and is dropped; the avatar raises its eyebrows (yes/no question)."
+  },
+  "can you help me": {
+    "display": "Can you help me?",
+    "gloss": "YOU HELP ME",
+    "question": "yes_no",
+    "note": "'Can' dropped; eyebrows stay raised through the sentence."
+  },
+  "good morning everyone": {
+    "display": "Good morning, everyone.",
+    "gloss": "GOOD-MORNING EVERYONE",
+    "question": null,
+    "note": "Time-of-day greeting first (ASL time-first rule), then the group with a wide sweep."
+  },
+  "good morning": {
+    "display": "Good morning.",
+    "gloss": "GOOD-MORNING",
+    "question": null,
+    "note": "GOOD from the chin, then the forearm rises like the sun."
+  },
+  "good afternoon": {
+    "display": "Good afternoon.",
+    "gloss": "GOOD-AFTERNOON",
+    "question": null,
+    "note": "GOOD from the chin, then the open hand moves forward and down."
+  },
+  "good night": {
+    "display": "Good night.",
+    "gloss": "GOOD-NIGHT",
+    "question": null,
+    "note": "GOOD from the chin, then the hand drops over the back of the other hand."
+  },
+  "i am feeling happy today": {
+    "display": "I am feeling happy today.",
+    "gloss": "ME HAPPY TODAY",
+    "question": null,
+    "note": "'am/feeling' reduced to the emotion itself; ME first, then HAPPY, then TODAY."
+  },
+  "what are you doing": {
+    "display": "What are you doing?",
+    "gloss": "YOU DO WHAT",
+    "question": "wh",
+    "note": "'are' dropped; WHAT moves to the end with furrowed brows."
+  },
+  "where are you going": {
+    "display": "Where are you going?",
+    "gloss": "YOU GO WHERE",
+    "question": "wh",
+    "note": "'are' dropped; WHERE is signed last with furrowed brows and a head tilt."
+  },
+  "i want to learn programming": {
+    "display": "I want to learn programming.",
+    "gloss": "ME WANT LEARN PROGRAM",
+    "question": null,
+    "note": "'to' dropped; PROGRAM slides down the index finger of the other hand."
+  },
+  "see you tomorrow": {
+    "display": "See you tomorrow.",
+    "gloss": "SEE YOU TOMORROW",
+    "question": null,
+    "note": "SEE (V hand from the eyes), point to YOU, then the A hand arcs forward from the cheek."
+  },
+  "see you later": {
+    "display": "See you later.",
+    "gloss": "SEE-YOU-LATER",
+    "question": null,
+    "note": "Common parting phrase: SEE, then the L hand swings forward for LATER."
+  },
+  "i love you": {
+    "display": "I love you.",
+    "gloss": "I-LOVE-YOU",
+    "question": null,
+    "note": "The classic I-L-Y handshape (index, pinky and thumb extended)."
+  },
+  "nice to meet you": {
+    "display": "Nice to meet you.",
+    "gloss": "NICE-MEET-YOU",
+    "question": null,
+    "note": "NICE (hand slides off the palm) then both hands clasp to MEET you."
+  },
+  "i am a student": {
+    "display": "I am a student.",
+    "gloss": "ME STUDENT",
+    "question": null,
+    "note": "'am' and 'a' dropped; STUDENT = LEARN plus the person marker."
+  },
+  "do you understand": {
+    "display": "Do you understand?",
+    "gloss": "YOU UNDERSTAND",
+    "question": "yes_no",
+    "note": "'Do' is an English helper verb and is dropped; index finger flips up at the forehead."
+  },
+  "i do not understand": {
+    "display": "I do not understand.",
+    "gloss": "ME UNDERSTAND NOT",
+    "question": null,
+    "note": "NOT is placed at the end of the sentence (ASL negation rule)."
+  },
+  "my name is": {
+    "display": "My name is ...",
+    "gloss": "MY NAME",
+    "question": null,
+    "note": "Starter phrase; the name itself is usually fingerspelled."
+  },
+  "what is your name again": {
+    "display": "What is your name again?",
+    "gloss": "YOUR NAME WHAT AGAIN",
+    "question": "wh",
+    "note": "AGAIN flips back into the palm at the very end."
+  }
+}

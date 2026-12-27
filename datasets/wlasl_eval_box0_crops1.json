@@ -1,0 +1,3188 @@
+{
+ "config": {
+  "n": 200,
+  "crops": 1,
+  "box": false,
+  "pad": 0.1,
+  "seed": 42,
+  "model": "wlasl100"
+ },
+ "stats": {
+  "n": 198,
+  "top1": 181,
+  "top5": 191,
+  "skipped": 2,
+  "top1_pct": 91.41414141414141,
+  "top5_pct": 96.46464646464646
+ },
+ "results": [
+  {
+   "filepath": "data/data_0/00631.mp4",
+   "label": "accident",
+   "pred": "accident",
+   "top5": [
+    "accident",
+    "but",
+    "decide",
+    "finish",
+    "basketball"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9982709884643555,
+   "inference_seconds": 4.884
+  },
+  {
+   "filepath": "data/data_1/01387.mp4",
+   "label": "africa",
+   "pred": "africa",
+   "top5": [
+    "africa",
+    "graduate",
+    "short",
+    "hot",
+    "go"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.999509334564209,
+   "inference_seconds": 5.281
+  },
+  {
+   "filepath": "data/data_117/69206.mp4",
+   "label": "all",
+   "pred": "all",
+   "top5": [
+    "all",
+    "secretary",
+    "book",
+    "cook",
+    "graduate"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9989425539970398,
+   "inference_seconds": 5.551
+  },
+  {
+   "filepath": "data/data_107/65086.mp4",
+   "label": "apple",
+   "pred": "apple",
+   "top5": [
+    "apple",
+    "candy",
+    "cool",
+    "no",
+    "drink"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9915247559547424,
+   "inference_seconds": 4.76
+  },
+  {
+   "filepath": "data/data_8/05231.mp4",
+   "label": "basketball",
+   "pred": "basketball",
+   "top5": [
+    "basketball",
+    "later",
+    "family",
+    "decide",
+    "but"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9994388222694397,
+   "inference_seconds": 5.314
+  },
+  {
+   "filepath": "data/data_8/05631.mp4",
+   "label": "bed",
+   "pred": "bed",
+   "top5": [
+    "bed",
+    "mother",
+    "cousin",
+    "wrong",
+    "later"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9985336065292358,
+   "inference_seconds": 5.232
+  },
+  {
+   "filepath": "data/data_9/05741.mp4",
+   "label": "before",
+   "pred": "before",
+   "top5": [
+    "before",
+    "cousin",
+    "last",
+    "thursday",
+    "candy"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9178479313850403,
+   "inference_seconds": 4.739
+  },
+  {
+   "filepath": "data/data_10/06330.mp4",
+   "label": "bird",
+   "pred": "bird",
+   "top5": [
+    "bird",
+    "apple",
+    "orange",
+    "yes",
+    "corn"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.8141414523124695,
+   "inference_seconds": 4.789
+  },
+  {
+   "filepath": "data/data_10/06365.mp4",
+   "label": "birthday",
+   "pred": "birthday",
+   "top5": [
+    "birthday",
+    "woman",
+    "like",
+    "right",
+    "bed"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9943162798881531,
+   "inference_seconds": 4.779
+  },
+  {
+   "filepath": "data/data_10/06471.mp4",
+   "label": "black",
+   "pred": "black",
+   "top5": [
+    "black",
+    "man",
+    "africa",
+    "purple",
+    "tall"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9990158081054688,
+   "inference_seconds": 4.644
+  },
+  {
+   "filepath": "data/data_11/06839.mp4",
+   "label": "blue",
+   "pred": "blue",
+   "top5": [
+    "blue",
+    "candy",
+    "cousin",
+    "tell",
+    "thursday"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.999183714389801,
+   "inference_seconds": 4.721
+  },
+  {
+   "filepath": "data/data_11/07068.mp4",
+   "label": "book",
+   "pred": "book",
+   "top5": [
+    "book",
+    "how",
+    "but",
+    "medicine",
+    "cook"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9928295016288757,
+   "inference_seconds": 4.787
+  },
+  {
+   "filepath": "data/data_108/65242.mp4",
+   "label": "bowling",
+   "pred": "bowling",
+   "top5": [
+    "bowling",
+    "purple",
+    "want",
+    "help",
+    "need"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9995549321174622,
+   "inference_seconds": 4.72
+  },
+  {
+   "filepath": "data/data_13/07973.mp4",
+   "label": "brown",
+   "pred": "brown",
+   "top5": [
+    "brown",
+    "africa",
+    "man",
+    "mother",
+    "blue"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9994677901268005,
+   "inference_seconds": 4.867
+  },
+  {
+   "filepath": "data/data_13/08425.mp4",
+   "label": "but",
+   "pred": "language",
+   "top5": [
+    "language",
+    "but",
+    "many",
+    "accident",
+    "family"
+   ],
+   "top1": false,
+   "top5_hit": true,
+   "confidence": 0.4801633954048157,
+   "inference_seconds": 5.211
+  },
+  {
+   "filepath": "data/data_15/08955.mp4",
+   "label": "can",
+   "pred": "can",
+   "top5": [
+    "can",
+    "many",
+    "now",
+    "go",
+    "play"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9996167421340942,
+   "inference_seconds": 4.817
+  },
+  {
+   "filepath": "data/data_15/08924.mp4",
+   "label": "candy",
+   "pred": "candy",
+   "top5": [
+    "candy",
+    "pink",
+    "apple",
+    "tell",
+    "kiss"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9993177652359009,
+   "inference_seconds": 4.649
+  },
+  {
+   "filepath": "data/data_16/09851.mp4",
+   "label": "chair",
+   "pred": "time",
+   "top5": [
+    "time",
+    "short",
+    "medicine",
+    "same",
+    "dance"
+   ],
+   "top1": false,
+   "top5_hit": false,
+   "confidence": 0.6960241794586182,
+   "inference_seconds": 4.853
+  },
+  {
+   "filepath": "data/data_17/09953.mp4",
+   "label": "change",
+   "pred": "change",
+   "top5": [
+    "change",
+    "how",
+    "medicine",
+    "but",
+    "book"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9989610910415649,
+   "inference_seconds": 4.936
+  },
+  {
+   "filepath": "data/data_17/10147.mp4",
+   "label": "cheat",
+   "pred": "cheat",
+   "top5": [
+    "cheat",
+    "same",
+    "full",
+    "yes",
+    "like"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9992019534111023,
+   "inference_seconds": 4.707
+  },
+  {
+   "filepath": "data/data_19/11313.mp4",
+   "label": "clothes",
+   "pred": "clothes",
+   "top5": [
+    "clothes",
+    "walk",
+    "full",
+    "cook",
+    "shirt"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9877179861068726,
+   "inference_seconds": 4.652
+  },
+  {
+   "filepath": "data/data_20/11770.mp4",
+   "label": "color",
+   "pred": "color",
+   "top5": [
+    "color",
+    "no",
+    "dog",
+    "finish",
+    "blue"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9994127750396729,
+   "inference_seconds": 4.831
+  },
+  {
+   "filepath": "data/data_21/12315.mp4",
+   "label": "computer",
+   "pred": "computer",
+   "top5": [
+    "computer",
+    "family",
+    "paint",
+    "language",
+    "many"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9667542576789856,
+   "inference_seconds": 5.346
+  },
+  {
+   "filepath": "data/data_22/13157.mp4",
+   "label": "cook",
+   "pred": "cook",
+   "top5": [
+    "cook",
+    "want",
+    "play",
+    "medicine",
+    "walk"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9980581402778625,
+   "inference_seconds": 5.405
+  },
+  {
+   "filepath": "data/data_22/13198.mp4",
+   "label": "cool",
+   "pred": "dog",
+   "top5": [
+    "dog",
+    "no",
+    "candy",
+    "thursday",
+    "color"
+   ],
+   "top1": false,
+   "top5_hit": false,
+   "confidence": 0.9672248959541321,
+   "inference_seconds": 5.259
+  },
+  {
+   "filepath": "data/data_23/13326.mp4",
+   "label": "corn",
+   "pred": "corn",
+   "top5": [
+    "corn",
+    "kiss",
+    "apple",
+    "thin",
+    "city"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9994120597839355,
+   "inference_seconds": 5.022
+  },
+  {
+   "filepath": "data/data_23/13642.mp4",
+   "label": "cousin",
+   "pred": "cousin",
+   "top5": [
+    "cousin",
+    "thursday",
+    "tall",
+    "apple",
+    "computer"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9992238283157349,
+   "inference_seconds": 4.707
+  },
+  {
+   "filepath": "data/data_23/13699.mp4",
+   "label": "cow",
+   "pred": "cow",
+   "top5": [
+    "cow",
+    "computer",
+    "tall",
+    "hat",
+    "decide"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9994263648986816,
+   "inference_seconds": 4.877
+  },
+  {
+   "filepath": "data/data_25/14633.mp4",
+   "label": "dance",
+   "pred": "dance",
+   "top5": [
+    "dance",
+    "walk",
+    "graduate",
+    "letter",
+    "study"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9996155500411987,
+   "inference_seconds": 4.768
+  },
+  {
+   "filepath": "data/data_110/65439.mp4",
+   "label": "dark",
+   "pred": "dark",
+   "top5": [
+    "dark",
+    "secretary",
+    "meet",
+    "decide",
+    "family"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9984135627746582,
+   "inference_seconds": 4.895
+  },
+  {
+   "filepath": "data/data_25/14885.mp4",
+   "label": "deaf",
+   "pred": "deaf",
+   "top5": [
+    "deaf",
+    "blue",
+    "no",
+    "mother",
+    "bed"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9990994930267334,
+   "inference_seconds": 5.209
+  },
+  {
+   "filepath": "data/data_25/15038.mp4",
+   "label": "decide",
+   "pred": "decide",
+   "top5": [
+    "decide",
+    "last",
+    "basketball",
+    "black",
+    "short"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9995922446250916,
+   "inference_seconds": 4.749
+  },
+  {
+   "filepath": "data/data_29/17013.mp4",
+   "label": "doctor",
+   "pred": "doctor",
+   "top5": [
+    "doctor",
+    "how",
+    "medicine",
+    "time",
+    "full"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9985912442207336,
+   "inference_seconds": 4.661
+  },
+  {
+   "filepath": "data/data_29/17084.mp4",
+   "label": "dog",
+   "pred": "dog",
+   "top5": [
+    "dog",
+    "bowling",
+    "need",
+    "right",
+    "thursday"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9995962977409363,
+   "inference_seconds": 4.685
+  },
+  {
+   "filepath": "data/data_30/17709.mp4",
+   "label": "drink",
+   "pred": "drink",
+   "top5": [
+    "drink",
+    "paint",
+    "apple",
+    "cousin",
+    "cool"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9996931552886963,
+   "inference_seconds": 4.773
+  },
+  {
+   "filepath": "data/data_32/18329.mp4",
+   "label": "eat",
+   "pred": "eat",
+   "top5": [
+    "eat",
+    "color",
+    "wrong",
+    "tell",
+    "no"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9972530007362366,
+   "inference_seconds": 4.725
+  },
+  {
+   "filepath": "data/data_33/19269.mp4",
+   "label": "enjoy",
+   "pred": "enjoy",
+   "top5": [
+    "enjoy",
+    "year",
+    "cook",
+    "cheat",
+    "pull"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9980039000511169,
+   "inference_seconds": 4.895
+  },
+  {
+   "filepath": "data/data_111/65677.mp4",
+   "label": "family",
+   "pred": "family",
+   "top5": [
+    "family",
+    "meet",
+    "graduate",
+    "decide",
+    "basketball"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9996160268783569,
+   "inference_seconds": 4.765
+  },
+  {
+   "filepath": "data/data_37/21878.mp4",
+   "label": "fine",
+   "pred": "fine",
+   "top5": [
+    "fine",
+    "pink",
+    "white",
+    "like",
+    "birthday"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9994276165962219,
+   "inference_seconds": 4.881
+  },
+  {
+   "filepath": "data/data_37/21942.mp4",
+   "label": "finish",
+   "pred": "finish",
+   "top5": [
+    "finish",
+    "want",
+    "no",
+    "but",
+    "color"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.879716694355011,
+   "inference_seconds": 5.258
+  },
+  {
+   "filepath": "data/data_38/22121.mp4",
+   "label": "fish",
+   "pred": "fish",
+   "top5": [
+    "fish",
+    "help",
+    "dog",
+    "bowling",
+    "what"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9980250597000122,
+   "inference_seconds": 5.189
+  },
+  {
+   "filepath": "data/data_39/22960.mp4",
+   "label": "forget",
+   "pred": "forget",
+   "top5": [
+    "forget",
+    "son",
+    "africa",
+    "tall",
+    "cook"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9995961785316467,
+   "inference_seconds": 5.371
+  },
+  {
+   "filepath": "data/data_40/23776.mp4",
+   "label": "full",
+   "pred": "full",
+   "top5": [
+    "full",
+    "what",
+    "medicine",
+    "pull",
+    "same"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9487553238868713,
+   "inference_seconds": 5.245
+  },
+  {
+   "filepath": "data/data_42/24660.mp4",
+   "label": "give",
+   "pred": "give",
+   "top5": [
+    "give",
+    "now",
+    "pull",
+    "can",
+    "short"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9803528785705566,
+   "inference_seconds": 5.197
+  },
+  {
+   "filepath": "data/data_118/69345.mp4",
+   "label": "go",
+   "pred": "go",
+   "top5": [
+    "go",
+    "secretary",
+    "last",
+    "decide",
+    "change"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9539244174957275,
+   "inference_seconds": 5.575
+  },
+  {
+   "filepath": "data/data_43/25329.mp4",
+   "label": "graduate",
+   "pred": "graduate",
+   "top5": [
+    "graduate",
+    "school",
+    "secretary",
+    "son",
+    "cook"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9991480112075806,
+   "inference_seconds": 5.025
+  },
+  {
+   "filepath": "data/data_45/26741.mp4",
+   "label": "hat",
+   "pred": "hat",
+   "top5": [
+    "hat",
+    "man",
+    "forget",
+    "pizza",
+    "black"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9991946816444397,
+   "inference_seconds": 4.703
+  },
+  {
+   "filepath": "data/data_45/26974.mp4",
+   "label": "hearing",
+   "pred": "hearing",
+   "top5": [
+    "hearing",
+    "apple",
+    "thanksgiving",
+    "paint",
+    "hot"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.7394366264343262,
+   "inference_seconds": 5.011
+  },
+  {
+   "filepath": "data/data_112/65889.mp4",
+   "label": "help",
+   "pred": "help",
+   "top5": [
+    "help",
+    "all",
+    "change",
+    "son",
+    "how"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9994902610778809,
+   "inference_seconds": 4.704
+  },
+  {
+   "filepath": "data/data_47/28111.mp4",
+   "label": "hot",
+   "pred": "hot",
+   "top5": [
+    "hot",
+    "drink",
+    "white",
+    "color",
+    "shirt"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9995532631874084,
+   "inference_seconds": 5.349
+  },
+  {
+   "filepath": "data/data_47/28201.mp4",
+   "label": "how",
+   "pred": "how",
+   "top5": [
+    "how",
+    "medicine",
+    "book",
+    "cook",
+    "but"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.972348153591156,
+   "inference_seconds": 4.671
+  },
+  {
+   "filepath": "data/data_50/30831.mp4",
+   "label": "jacket",
+   "pred": "jacket",
+   "top5": [
+    "jacket",
+    "kiss",
+    "can",
+    "fine",
+    "what"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9994158744812012,
+   "inference_seconds": 4.862
+  },
+  {
+   "filepath": "data/data_52/31756.mp4",
+   "label": "kiss",
+   "pred": "kiss",
+   "top5": [
+    "kiss",
+    "candy",
+    "tall",
+    "thursday",
+    "change"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9992647767066956,
+   "inference_seconds": 4.741
+  },
+  {
+   "filepath": "data/data_52/32158.mp4",
+   "label": "language",
+   "pred": "language",
+   "top5": [
+    "language",
+    "accident",
+    "go",
+    "decide",
+    "but"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9961953163146973,
+   "inference_seconds": 5.323
+  },
+  {
+   "filepath": "data/data_52/32250.mp4",
+   "label": "last",
+   "pred": "last",
+   "top5": [
+    "last",
+    "letter",
+    "later",
+    "thin",
+    "corn"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9946685433387756,
+   "inference_seconds": 4.75
+  },
+  {
+   "filepath": "data/data_113/66014.mp4",
+   "label": "later",
+   "pred": "later",
+   "top5": [
+    "later",
+    "blue",
+    "pizza",
+    "no",
+    "africa"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.998934805393219,
+   "inference_seconds": 4.86
+  },
+  {
+   "filepath": "data/data_113/66038.mp4",
+   "label": "letter",
+   "pred": "letter",
+   "top5": [
+    "letter",
+    "last",
+    "corn",
+    "kiss",
+    "later"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9986851811408997,
+   "inference_seconds": 4.77
+  },
+  {
+   "filepath": "data/data_118/69389.mp4",
+   "label": "like",
+   "pred": "like",
+   "top5": [
+    "like",
+    "white",
+    "birthday",
+    "thursday",
+    "school"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.989932656288147,
+   "inference_seconds": 5.008
+  },
+  {
+   "filepath": "data/data_56/34732.mp4",
+   "label": "man",
+   "pred": "man",
+   "top5": [
+    "man",
+    "son",
+    "corn",
+    "black",
+    "short"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.999619722366333,
+   "inference_seconds": 4.885
+  },
+  {
+   "filepath": "data/data_56/34830.mp4",
+   "label": "many",
+   "pred": "many",
+   "top5": [
+    "many",
+    "want",
+    "finish",
+    "thanksgiving",
+    "can"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9984256029129028,
+   "inference_seconds": 4.654
+  },
+  {
+   "filepath": "data/data_57/35458.mp4",
+   "label": "medicine",
+   "pred": "medicine",
+   "top5": [
+    "medicine",
+    "like",
+    "cook",
+    "book",
+    "chair"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9992165565490723,
+   "inference_seconds": 4.75
+  },
+  {
+   "filepath": "data/data_57/35516.mp4",
+   "label": "meet",
+   "pred": "meet",
+   "top5": [
+    "meet",
+    "family",
+    "but",
+    "go",
+    "secretary"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9996393918991089,
+   "inference_seconds": 4.705
+  },
+  {
+   "filepath": "data/data_113/66147.mp4",
+   "label": "mother",
+   "pred": "mother",
+   "top5": [
+    "mother",
+    "bed",
+    "drink",
+    "pink",
+    "color"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9992896318435669,
+   "inference_seconds": 4.797
+  },
+  {
+   "filepath": "data/data_61/37886.mp4",
+   "label": "need",
+   "pred": "need",
+   "top5": [
+    "need",
+    "bowling",
+    "pizza",
+    "short",
+    "fish"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9990270137786865,
+   "inference_seconds": 4.797
+  },
+  {
+   "filepath": "data/data_62/38527.mp4",
+   "label": "no",
+   "pred": "no",
+   "top5": [
+    "no",
+    "brown",
+    "africa",
+    "pizza",
+    "blue"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9963878393173218,
+   "inference_seconds": 5.346
+  },
+  {
+   "filepath": "data/data_63/38999.mp4",
+   "label": "now",
+   "pred": "now",
+   "top5": [
+    "now",
+    "want",
+    "can",
+    "what",
+    "play"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9996022582054138,
+   "inference_seconds": 4.78
+  },
+  {
+   "filepath": "data/data_64/40116.mp4",
+   "label": "orange",
+   "pred": "orange",
+   "top5": [
+    "orange",
+    "bird",
+    "apple",
+    "blue",
+    "many"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9975323677062988,
+   "inference_seconds": 4.712
+  },
+  {
+   "filepath": "data/data_65/40836.mp4",
+   "label": "paint",
+   "pred": "paint",
+   "top5": [
+    "paint",
+    "secretary",
+    "birthday",
+    "africa",
+    "meet"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9994688630104065,
+   "inference_seconds": 5.379
+  },
+  {
+   "filepath": "data/data_66/41037.mp4",
+   "label": "paper",
+   "pred": "paper",
+   "top5": [
+    "paper",
+    "cook",
+    "school",
+    "shirt",
+    "last"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9979894161224365,
+   "inference_seconds": 4.854
+  },
+  {
+   "filepath": "data/data_68/42833.mp4",
+   "label": "pink",
+   "pred": "pink",
+   "top5": [
+    "pink",
+    "eat",
+    "color",
+    "candy",
+    "dog"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9733362793922424,
+   "inference_seconds": 4.689
+  },
+  {
+   "filepath": "data/data_68/42958.mp4",
+   "label": "pizza",
+   "pred": "pizza",
+   "top5": [
+    "pizza",
+    "tell",
+    "deaf",
+    "no",
+    "later"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.997793436050415,
+   "inference_seconds": 4.977
+  },
+  {
+   "filepath": "data/data_69/43170.mp4",
+   "label": "play",
+   "pred": "play",
+   "top5": [
+    "play",
+    "basketball",
+    "dog",
+    "now",
+    "before"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9994775652885437,
+   "inference_seconds": 4.798
+  },
+  {
+   "filepath": "data/data_114/66351.mp4",
+   "label": "pull",
+   "pred": "pull",
+   "top5": [
+    "pull",
+    "before",
+    "thin",
+    "year",
+    "last"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9989780187606812,
+   "inference_seconds": 4.743
+  },
+  {
+   "filepath": "data/data_73/45434.mp4",
+   "label": "purple",
+   "pred": "purple",
+   "top5": [
+    "purple",
+    "blue",
+    "thursday",
+    "shirt",
+    "hearing"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9972350001335144,
+   "inference_seconds": 4.687
+  },
+  {
+   "filepath": "data/data_77/48126.mp4",
+   "label": "right",
+   "pred": "right",
+   "top5": [
+    "right",
+    "dog",
+    "blue",
+    "meet",
+    "help"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9862305521965027,
+   "inference_seconds": 4.801
+  },
+  {
+   "filepath": "data/data_79/49176.mp4",
+   "label": "same",
+   "pred": "same",
+   "top5": [
+    "same",
+    "like",
+    "purple",
+    "bowling",
+    "cheat"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9957846999168396,
+   "inference_seconds": 5.185
+  },
+  {
+   "filepath": "data/data_80/49600.mp4",
+   "label": "school",
+   "pred": "school",
+   "top5": [
+    "school",
+    "paper",
+    "doctor",
+    "medicine",
+    "cook"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9909248352050781,
+   "inference_seconds": 4.837
+  },
+  {
+   "filepath": "data/data_81/50044.mp4",
+   "label": "secretary",
+   "pred": "secretary",
+   "top5": [
+    "secretary",
+    "all",
+    "meet",
+    "go",
+    "fine"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9990491271018982,
+   "inference_seconds": 4.635
+  },
+  {
+   "filepath": "data/data_82/51061.mp4",
+   "label": "shirt",
+   "pred": "shirt",
+   "top5": [
+    "shirt",
+    "accident",
+    "woman",
+    "thursday",
+    "purple"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9992071986198425,
+   "inference_seconds": 4.817
+  },
+  {
+   "filepath": "data/data_82/51221.mp4",
+   "label": "short",
+   "pred": "short",
+   "top5": [
+    "short",
+    "man",
+    "africa",
+    "thursday",
+    "woman"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9882545471191406,
+   "inference_seconds": 4.69
+  },
+  {
+   "filepath": "data/data_86/53275.mp4",
+   "label": "son",
+   "pred": "son",
+   "top5": [
+    "son",
+    "man",
+    "graduate",
+    "africa",
+    "woman"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9983094930648804,
+   "inference_seconds": 4.644
+  },
+  {
+   "filepath": "data/data_90/55364.mp4",
+   "label": "study",
+   "pred": "study",
+   "top5": [
+    "study",
+    "medicine",
+    "dance",
+    "letter",
+    "cook"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9992732405662537,
+   "inference_seconds": 5.21
+  },
+  {
+   "filepath": "data/data_92/56556.mp4",
+   "label": "table",
+   "pred": "table",
+   "top5": [
+    "table",
+    "enjoy",
+    "paper",
+    "birthday",
+    "school"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9988306164741516,
+   "inference_seconds": 5.045
+  },
+  {
+   "filepath": "data/data_93/56837.mp4",
+   "label": "tall",
+   "pred": "tall",
+   "top5": [
+    "tall",
+    "right",
+    "meet",
+    "later",
+    "black"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9993391633033752,
+   "inference_seconds": 4.643
+  },
+  {
+   "filepath": "data/data_94/57286.mp4",
+   "label": "tell",
+   "pred": "tell",
+   "top5": [
+    "tell",
+    "fish",
+    "right",
+    "pizza",
+    "hearing"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9809384346008301,
+   "inference_seconds": 4.719
+  },
+  {
+   "filepath": "data/data_95/57647.mp4",
+   "label": "thanksgiving",
+   "pred": "thanksgiving",
+   "top5": [
+    "thanksgiving",
+    "apple",
+    "thin",
+    "hearing",
+    "need"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9985705614089966,
+   "inference_seconds": 5.255
+  },
+  {
+   "filepath": "data/data_96/57953.mp4",
+   "label": "thin",
+   "pred": "thin",
+   "top5": [
+    "thin",
+    "tell",
+    "eat",
+    "hearing",
+    "full"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9974325299263,
+   "inference_seconds": 4.998
+  },
+  {
+   "filepath": "data/data_96/58370.mp4",
+   "label": "thursday",
+   "pred": "candy",
+   "top5": [
+    "candy",
+    "thursday",
+    "apple",
+    "pink",
+    "white"
+   ],
+   "top1": false,
+   "top5_hit": true,
+   "confidence": 0.567131757736206,
+   "inference_seconds": 4.832
+  },
+  {
+   "filepath": "data/data_96/58498.mp4",
+   "label": "time",
+   "pred": "time",
+   "top5": [
+    "time",
+    "work",
+    "doctor",
+    "school",
+    "pull"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9985914826393127,
+   "inference_seconds": 4.787
+  },
+  {
+   "filepath": "data/data_102/62169.mp4",
+   "label": "walk",
+   "pred": "walk",
+   "top5": [
+    "walk",
+    "cook",
+    "what",
+    "time",
+    "dance"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9993782043457031,
+   "inference_seconds": 4.822
+  },
+  {
+   "filepath": "data/data_102/62245.mp4",
+   "label": "want",
+   "pred": "want",
+   "top5": [
+    "want",
+    "many",
+    "but",
+    "cook",
+    "finish"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9993724226951599,
+   "inference_seconds": 5.078
+  },
+  {
+   "filepath": "data/data_104/62987.mp4",
+   "label": "what",
+   "pred": "what",
+   "top5": [
+    "what",
+    "want",
+    "right",
+    "cool",
+    "all"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9890507459640503,
+   "inference_seconds": 4.774
+  },
+  {
+   "filepath": "data/data_119/69533.mp4",
+   "label": "white",
+   "pred": "paper",
+   "top5": [
+    "paper",
+    "white",
+    "like",
+    "enjoy",
+    "year"
+   ],
+   "top1": false,
+   "top5_hit": true,
+   "confidence": 0.9792167544364929,
+   "inference_seconds": 4.966
+  },
+  {
+   "filepath": "data/data_104/63231.mp4",
+   "label": "who",
+   "pred": "who",
+   "top5": [
+    "who",
+    "candy",
+    "purple",
+    "yes",
+    "cool"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9990071654319763,
+   "inference_seconds": 4.975
+  },
+  {
+   "filepath": "data/data_117/66799.mp4",
+   "label": "woman",
+   "pred": "woman",
+   "top5": [
+    "woman",
+    "thin",
+    "africa",
+    "birthday",
+    "brown"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9996064305305481,
+   "inference_seconds": 5.331
+  },
+  {
+   "filepath": "data/data_105/63795.mp4",
+   "label": "work",
+   "pred": "work",
+   "top5": [
+    "work",
+    "medicine",
+    "time",
+    "how",
+    "cheat"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9902732968330383,
+   "inference_seconds": 5.265
+  },
+  {
+   "filepath": "data/data_106/64090.mp4",
+   "label": "wrong",
+   "pred": "wrong",
+   "top5": [
+    "wrong",
+    "accident",
+    "mother",
+    "color",
+    "pink"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9700520038604736,
+   "inference_seconds": 5.307
+  },
+  {
+   "filepath": "data/data_106/64212.mp4",
+   "label": "year",
+   "pred": "year",
+   "top5": [
+    "year",
+    "change",
+    "help",
+    "pull",
+    "work"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9978197813034058,
+   "inference_seconds": 5.667
+  },
+  {
+   "filepath": "data/data_117/66820.mp4",
+   "label": "yes",
+   "pred": "yes",
+   "top5": [
+    "yes",
+    "no",
+    "blue",
+    "apple",
+    "pizza"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9992941617965698,
+   "inference_seconds": 5.036
+  },
+  {
+   "filepath": "data/data_0/00629.mp4",
+   "label": "accident",
+   "pred": "accident",
+   "top5": [
+    "accident",
+    "meet",
+    "but",
+    "full",
+    "wrong"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9992274045944214,
+   "inference_seconds": 4.982
+  },
+  {
+   "filepath": "data/data_1/01386.mp4",
+   "label": "africa",
+   "pred": "africa",
+   "top5": [
+    "africa",
+    "last",
+    "man",
+    "corn",
+    "black"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9576809406280518,
+   "inference_seconds": 5.26
+  },
+  {
+   "filepath": "data/data_2/02003.mp4",
+   "label": "all",
+   "pred": "all",
+   "top5": [
+    "all",
+    "cook",
+    "book",
+    "medicine",
+    "what"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9972445964813232,
+   "inference_seconds": 4.834
+  },
+  {
+   "filepath": "data/data_4/03002.mp4",
+   "label": "apple",
+   "pred": "apple",
+   "top5": [
+    "apple",
+    "candy",
+    "corn",
+    "hearing",
+    "woman"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9996237754821777,
+   "inference_seconds": 5.142
+  },
+  {
+   "filepath": "data/data_8/05238.mp4",
+   "label": "basketball",
+   "pred": "basketball",
+   "top5": [
+    "basketball",
+    "want",
+    "but",
+    "cool",
+    "many"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9882696866989136,
+   "inference_seconds": 5.147
+  },
+  {
+   "filepath": "data/data_108/65162.mp4",
+   "label": "bed",
+   "pred": "bed",
+   "top5": [
+    "bed",
+    "mother",
+    "paint",
+    "deaf",
+    "birthday"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9997207522392273,
+   "inference_seconds": 5.242
+  },
+  {
+   "filepath": "data/data_9/05730.mp4",
+   "label": "before",
+   "pred": "before",
+   "top5": [
+    "before",
+    "last",
+    "later",
+    "fish",
+    "but"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9993255138397217,
+   "inference_seconds": 5.689
+  },
+  {
+   "filepath": "data/data_10/06335.mp4",
+   "label": "bird",
+   "pred": "wrong",
+   "top5": [
+    "wrong",
+    "mother",
+    "color",
+    "accident",
+    "cool"
+   ],
+   "top1": false,
+   "top5_hit": false,
+   "confidence": 0.943146824836731,
+   "inference_seconds": 5.346
+  },
+  {
+   "filepath": "data/data_10/06363.mp4",
+   "label": "birthday",
+   "pred": "birthday",
+   "top5": [
+    "birthday",
+    "right",
+    "bed",
+    "like",
+    "paint"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9990284442901611,
+   "inference_seconds": 5.085
+  },
+  {
+   "filepath": "data/data_10/06486.mp4",
+   "label": "black",
+   "pred": "black",
+   "top5": [
+    "black",
+    "forget",
+    "son",
+    "tall",
+    "man"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9951236844062805,
+   "inference_seconds": 4.802
+  },
+  {
+   "filepath": "data/data_117/69238.mp4",
+   "label": "blue",
+   "pred": "dog",
+   "top5": [
+    "dog",
+    "bowling",
+    "blue",
+    "right",
+    "candy"
+   ],
+   "top1": false,
+   "top5_hit": true,
+   "confidence": 0.9573338031768799,
+   "inference_seconds": 5.387
+  },
+  {
+   "filepath": "data/data_11/07069.mp4",
+   "label": "book",
+   "pred": "book",
+   "top5": [
+    "book",
+    "school",
+    "cook",
+    "but",
+    "how"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9995996356010437,
+   "inference_seconds": 5.352
+  },
+  {
+   "filepath": "data/data_12/07392.mp4",
+   "label": "bowling",
+   "pred": "bowling",
+   "top5": [
+    "bowling",
+    "what",
+    "want",
+    "cook",
+    "need"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9995920062065125,
+   "inference_seconds": 5.687
+  },
+  {
+   "filepath": "data/data_13/07961.mp4",
+   "label": "brown",
+   "pred": "brown",
+   "top5": [
+    "brown",
+    "woman",
+    "deaf",
+    "man",
+    "black"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9994914531707764,
+   "inference_seconds": 5.22
+  },
+  {
+   "filepath": "data/data_13/08429.mp4",
+   "label": "but",
+   "pred": "but",
+   "top5": [
+    "but",
+    "go",
+    "meet",
+    "blue",
+    "no"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.8040385842323303,
+   "inference_seconds": 5.067
+  },
+  {
+   "filepath": "data/data_15/08938.mp4",
+   "label": "can",
+   "pred": "can",
+   "top5": [
+    "can",
+    "go",
+    "cool",
+    "last",
+    "many"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.988650918006897,
+   "inference_seconds": 5.261
+  },
+  {
+   "filepath": "data/data_15/08929.mp4",
+   "label": "candy",
+   "pred": "apple",
+   "top5": [
+    "apple",
+    "candy",
+    "cousin",
+    "color",
+    "cool"
+   ],
+   "top1": false,
+   "top5_hit": true,
+   "confidence": 0.9990604519844055,
+   "inference_seconds": 5.077
+  },
+  {
+   "filepath": "data/data_16/09869.mp4",
+   "label": "chair",
+   "pred": "chair",
+   "top5": [
+    "chair",
+    "letter",
+    "short",
+    "time",
+    "medicine"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.3477388918399811,
+   "inference_seconds": 5.23
+  },
+  {
+   "filepath": "data/data_17/09970.mp4",
+   "label": "change",
+   "pred": "change",
+   "top5": [
+    "change",
+    "how",
+    "help",
+    "year",
+    "right"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9992733597755432,
+   "inference_seconds": 5.113
+  },
+  {
+   "filepath": "data/data_17/10166.mp4",
+   "label": "cheat",
+   "pred": "cheat",
+   "top5": [
+    "cheat",
+    "year",
+    "paper",
+    "cook",
+    "enjoy"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.998680055141449,
+   "inference_seconds": 5.069
+  },
+  {
+   "filepath": "data/data_19/11311.mp4",
+   "label": "clothes",
+   "pred": "walk",
+   "top5": [
+    "walk",
+    "clothes",
+    "cook",
+    "play",
+    "what"
+   ],
+   "top1": false,
+   "top5_hit": true,
+   "confidence": 0.9892605543136597,
+   "inference_seconds": 4.78
+  },
+  {
+   "filepath": "data/data_20/11780.mp4",
+   "label": "color",
+   "pred": "color",
+   "top5": [
+    "color",
+    "mother",
+    "finish",
+    "fine",
+    "no"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9995290040969849,
+   "inference_seconds": 4.728
+  },
+  {
+   "filepath": "data/data_21/12316.mp4",
+   "label": "computer",
+   "pred": "computer",
+   "top5": [
+    "computer",
+    "tall",
+    "forget",
+    "paint",
+    "cousin"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9995481371879578,
+   "inference_seconds": 5.392
+  },
+  {
+   "filepath": "data/data_22/13161.mp4",
+   "label": "cook",
+   "pred": "cook",
+   "top5": [
+    "cook",
+    "walk",
+    "paper",
+    "school",
+    "want"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9994593262672424,
+   "inference_seconds": 4.956
+  },
+  {
+   "filepath": "data/data_22/13217.mp4",
+   "label": "cool",
+   "pred": "cool",
+   "top5": [
+    "cool",
+    "bed",
+    "pink",
+    "fine",
+    "pizza"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9983682036399841,
+   "inference_seconds": 5.327
+  },
+  {
+   "filepath": "data/data_22/13323.mp4",
+   "label": "corn",
+   "pred": "corn",
+   "top5": [
+    "corn",
+    "pizza",
+    "apple",
+    "hot",
+    "hearing"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.989335834980011,
+   "inference_seconds": 5.597
+  },
+  {
+   "filepath": "data/data_23/13632.mp4",
+   "label": "cousin",
+   "pred": "cousin",
+   "top5": [
+    "cousin",
+    "blue",
+    "computer",
+    "mother",
+    "forget"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9982836246490479,
+   "inference_seconds": 5.356
+  },
+  {
+   "filepath": "data/data_118/69283.mp4",
+   "label": "cow",
+   "pred": "cow",
+   "top5": [
+    "cow",
+    "tall",
+    "decide",
+    "later",
+    "city"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9993107318878174,
+   "inference_seconds": 5.335
+  },
+  {
+   "filepath": "data/data_25/14627.mp4",
+   "label": "dance",
+   "pred": "dance",
+   "top5": [
+    "dance",
+    "bowling",
+    "letter",
+    "walk",
+    "brown"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9986045956611633,
+   "inference_seconds": 4.671
+  },
+  {
+   "filepath": "data/data_25/14676.mp4",
+   "label": "dark",
+   "pred": "dark",
+   "top5": [
+    "dark",
+    "finish",
+    "man",
+    "family",
+    "decide"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9993870258331299,
+   "inference_seconds": 4.887
+  },
+  {
+   "filepath": "data/data_25/14894.mp4",
+   "label": "deaf",
+   "pred": "deaf",
+   "top5": [
+    "deaf",
+    "corn",
+    "brown",
+    "blue",
+    "no"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9995425939559937,
+   "inference_seconds": 4.699
+  },
+  {
+   "filepath": "data/data_110/65450.mp4",
+   "label": "decide",
+   "pred": "decide",
+   "top5": [
+    "decide",
+    "last",
+    "cow",
+    "short",
+    "basketball"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9996179342269897,
+   "inference_seconds": 5.025
+  },
+  {
+   "filepath": "data/data_29/17017.mp4",
+   "label": "doctor",
+   "pred": "doctor",
+   "top5": [
+    "doctor",
+    "time",
+    "letter",
+    "study",
+    "short"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9991949200630188,
+   "inference_seconds": 5.148
+  },
+  {
+   "filepath": "data/data_110/65507.mp4",
+   "label": "dog",
+   "pred": "dog",
+   "top5": [
+    "dog",
+    "before",
+    "bowling",
+    "right",
+    "thursday"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9993940591812134,
+   "inference_seconds": 5.169
+  },
+  {
+   "filepath": "data/data_30/17733.mp4",
+   "label": "drink",
+   "pred": "brown",
+   "top5": [
+    "brown",
+    "drink",
+    "man",
+    "africa",
+    "hot"
+   ],
+   "top1": false,
+   "top5_hit": true,
+   "confidence": 0.9361507296562195,
+   "inference_seconds": 4.87
+  },
+  {
+   "filepath": "data/data_32/18324.mp4",
+   "label": "eat",
+   "pred": "eat",
+   "top5": [
+    "eat",
+    "orange",
+    "color",
+    "mother",
+    "wrong"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9965176582336426,
+   "inference_seconds": 4.838
+  },
+  {
+   "filepath": "data/data_33/19260.mp4",
+   "label": "enjoy",
+   "pred": "enjoy",
+   "top5": [
+    "enjoy",
+    "cook",
+    "all",
+    "help",
+    "birthday"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.8972595930099487,
+   "inference_seconds": 5.335
+  },
+  {
+   "filepath": "data/data_36/20978.mp4",
+   "label": "family",
+   "pred": "family",
+   "top5": [
+    "family",
+    "meet",
+    "but",
+    "go",
+    "paint"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9993247985839844,
+   "inference_seconds": 4.707
+  },
+  {
+   "filepath": "data/data_37/21872.mp4",
+   "label": "fine",
+   "pred": "like",
+   "top5": [
+    "like",
+    "birthday",
+    "doctor",
+    "fine",
+    "fish"
+   ],
+   "top1": false,
+   "top5_hit": true,
+   "confidence": 0.997553288936615,
+   "inference_seconds": 4.94
+  },
+  {
+   "filepath": "data/data_37/21941.mp4",
+   "label": "finish",
+   "pred": "finish",
+   "top5": [
+    "finish",
+    "many",
+    "hot",
+    "color",
+    "family"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9994341731071472,
+   "inference_seconds": 4.637
+  },
+  {
+   "filepath": "data/data_38/22120.mp4",
+   "label": "fish",
+   "pred": "fish",
+   "top5": [
+    "fish",
+    "what",
+    "cook",
+    "before",
+    "help"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9989275336265564,
+   "inference_seconds": 4.711
+  },
+  {
+   "filepath": "data/data_39/22955.mp4",
+   "label": "forget",
+   "pred": "forget",
+   "top5": [
+    "forget",
+    "africa",
+    "son",
+    "give",
+    "help"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9996145963668823,
+   "inference_seconds": 4.84
+  },
+  {
+   "filepath": "data/data_40/23768.mp4",
+   "label": "full",
+   "pred": "full",
+   "top5": [
+    "full",
+    "cheat",
+    "cook",
+    "secretary",
+    "medicine"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9964824914932251,
+   "inference_seconds": 5.226
+  },
+  {
+   "filepath": "data/data_42/24651.mp4",
+   "label": "give",
+   "pred": "give",
+   "top5": [
+    "give",
+    "pull",
+    "now",
+    "short",
+    "walk"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.995554506778717,
+   "inference_seconds": 4.655
+  },
+  {
+   "filepath": "data/data_42/24956.mp4",
+   "label": "go",
+   "pred": "go",
+   "top5": [
+    "go",
+    "but",
+    "cool",
+    "no",
+    "can"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9996606111526489,
+   "inference_seconds": 4.666
+  },
+  {
+   "filepath": "data/data_43/25325.mp4",
+   "label": "graduate",
+   "pred": "graduate",
+   "top5": [
+    "graduate",
+    "son",
+    "africa",
+    "right",
+    "woman"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9991288781166077,
+   "inference_seconds": 5.713
+  },
+  {
+   "filepath": "data/data_45/26713.mp4",
+   "label": "hat",
+   "pred": "hat",
+   "top5": [
+    "hat",
+    "man",
+    "pizza",
+    "black",
+    "time"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9993358254432678,
+   "inference_seconds": 5.502
+  },
+  {
+   "filepath": "data/data_45/26972.mp4",
+   "label": "hearing",
+   "pred": "hearing",
+   "top5": [
+    "hearing",
+    "apple",
+    "thanksgiving",
+    "tell",
+    "woman"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9849892854690552,
+   "inference_seconds": 5.04
+  },
+  {
+   "filepath": "data/data_112/65891.mp4",
+   "label": "help",
+   "pred": "help",
+   "top5": [
+    "help",
+    "year",
+    "fish",
+    "pull",
+    "all"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.98916095495224,
+   "inference_seconds": 5.082
+  },
+  {
+   "filepath": "data/data_47/28108.mp4",
+   "label": "hot",
+   "pred": "hot",
+   "top5": [
+    "hot",
+    "no",
+    "shirt",
+    "like",
+    "purple"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9996767044067383,
+   "inference_seconds": 4.735
+  },
+  {
+   "filepath": "data/data_47/28211.mp4",
+   "label": "how",
+   "pred": "how",
+   "top5": [
+    "how",
+    "year",
+    "doctor",
+    "like",
+    "help"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9992183446884155,
+   "inference_seconds": 4.692
+  },
+  {
+   "filepath": "data/data_50/30849.mp4",
+   "label": "jacket",
+   "pred": "jacket",
+   "top5": [
+    "jacket",
+    "shirt",
+    "accident",
+    "full",
+    "now"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9926090836524963,
+   "inference_seconds": 4.765
+  },
+  {
+   "filepath": "data/data_52/31755.mp4",
+   "label": "kiss",
+   "pred": "kiss",
+   "top5": [
+    "kiss",
+    "thursday",
+    "tell",
+    "change",
+    "letter"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9994755387306213,
+   "inference_seconds": 4.63
+  },
+  {
+   "filepath": "data/data_52/32154.mp4",
+   "label": "language",
+   "pred": "what",
+   "top5": [
+    "what",
+    "shirt",
+    "now",
+    "pull",
+    "letter"
+   ],
+   "top1": false,
+   "top5_hit": false,
+   "confidence": 0.9985150694847107,
+   "inference_seconds": 4.744
+  },
+  {
+   "filepath": "data/data_53/32261.mp4",
+   "label": "last",
+   "pred": "last",
+   "top5": [
+    "last",
+    "tall",
+    "before",
+    "kiss",
+    "cousin"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.7211064696311951,
+   "inference_seconds": 4.754
+  },
+  {
+   "filepath": "data/data_53/32325.mp4",
+   "label": "later",
+   "pred": "later",
+   "top5": [
+    "later",
+    "tall",
+    "bed",
+    "mother",
+    "meet"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9815583825111389,
+   "inference_seconds": 4.886
+  },
+  {
+   "filepath": "data/data_54/32955.mp4",
+   "label": "letter",
+   "pred": "letter",
+   "top5": [
+    "letter",
+    "secretary",
+    "short",
+    "later",
+    "medicine"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9991979002952576,
+   "inference_seconds": 4.619
+  },
+  {
+   "filepath": "data/data_55/33269.mp4",
+   "label": "like",
+   "pred": "like",
+   "top5": [
+    "like",
+    "same",
+    "birthday",
+    "white",
+    "doctor"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9993619322776794,
+   "inference_seconds": 4.984
+  },
+  {
+   "filepath": "data/data_56/34733.mp4",
+   "label": "man",
+   "pred": "man",
+   "top5": [
+    "man",
+    "corn",
+    "woman",
+    "hat",
+    "brown"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9996849298477173,
+   "inference_seconds": 4.665
+  },
+  {
+   "filepath": "data/data_56/34823.mp4",
+   "label": "many",
+   "pred": "many",
+   "top5": [
+    "many",
+    "want",
+    "can",
+    "thanksgiving",
+    "finish"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9996815919876099,
+   "inference_seconds": 4.666
+  },
+  {
+   "filepath": "data/data_113/66111.mp4",
+   "label": "medicine",
+   "pred": "medicine",
+   "top5": [
+    "medicine",
+    "doctor",
+    "school",
+    "time",
+    "change"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9974651336669922,
+   "inference_seconds": 4.902
+  },
+  {
+   "filepath": "data/data_57/35509.mp4",
+   "label": "meet",
+   "pred": "meet",
+   "top5": [
+    "meet",
+    "right",
+    "family",
+    "help",
+    "dark"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9991681575775146,
+   "inference_seconds": 4.725
+  },
+  {
+   "filepath": "data/data_59/36946.mp4",
+   "label": "mother",
+   "pred": "mother",
+   "top5": [
+    "mother",
+    "drink",
+    "cool",
+    "brown",
+    "pink"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9989809393882751,
+   "inference_seconds": 5.047
+  },
+  {
+   "filepath": "data/data_61/37882.mp4",
+   "label": "need",
+   "pred": "pizza",
+   "top5": [
+    "pizza",
+    "blue",
+    "dog",
+    "no",
+    "deaf"
+   ],
+   "top1": false,
+   "top5_hit": false,
+   "confidence": 0.6716009378433228,
+   "inference_seconds": 4.74
+  },
+  {
+   "filepath": "data/data_114/66183.mp4",
+   "label": "no",
+   "pred": "no",
+   "top5": [
+    "no",
+    "deaf",
+    "drink",
+    "brown",
+    "blue"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9979546070098877,
+   "inference_seconds": 4.903
+  },
+  {
+   "filepath": "data/data_63/38991.mp4",
+   "label": "now",
+   "pred": "what",
+   "top5": [
+    "what",
+    "now",
+    "pull",
+    "shirt",
+    "how"
+   ],
+   "top1": false,
+   "top5_hit": true,
+   "confidence": 0.9995193481445312,
+   "inference_seconds": 5.19
+  },
+  {
+   "filepath": "data/data_64/40121.mp4",
+   "label": "orange",
+   "pred": "orange",
+   "top5": [
+    "orange",
+    "bird",
+    "eat",
+    "mother",
+    "cool"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9973970651626587,
+   "inference_seconds": 5.254
+  },
+  {
+   "filepath": "data/data_65/40847.mp4",
+   "label": "paint",
+   "pred": "paint",
+   "top5": [
+    "paint",
+    "bed",
+    "fine",
+    "meet",
+    "birthday"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9995266199111938,
+   "inference_seconds": 5.257
+  },
+  {
+   "filepath": "data/data_65/41029.mp4",
+   "label": "paper",
+   "pred": "paper",
+   "top5": [
+    "paper",
+    "cook",
+    "son",
+    "enjoy",
+    "school"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.999354898929596,
+   "inference_seconds": 5.266
+  },
+  {
+   "filepath": "data/data_119/69430.mp4",
+   "label": "pink",
+   "pred": "pink",
+   "top5": [
+    "pink",
+    "cousin",
+    "color",
+    "dog",
+    "pizza"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9990768432617188,
+   "inference_seconds": 5.337
+  },
+  {
+   "filepath": "data/data_68/42959.mp4",
+   "label": "pizza",
+   "pred": "pizza",
+   "top5": [
+    "pizza",
+    "cool",
+    "apple",
+    "tell",
+    "pink"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9990139007568359,
+   "inference_seconds": 5.224
+  },
+  {
+   "filepath": "data/data_69/43179.mp4",
+   "label": "play",
+   "pred": "play",
+   "top5": [
+    "play",
+    "go",
+    "language",
+    "secretary",
+    "cook"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9962357878684998,
+   "inference_seconds": 4.776
+  },
+  {
+   "filepath": "data/data_119/69439.mp4",
+   "label": "pull",
+   "pred": "pull",
+   "top5": [
+    "pull",
+    "what",
+    "want",
+    "how",
+    "year"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.99603670835495,
+   "inference_seconds": 4.991
+  },
+  {
+   "filepath": "data/data_119/69440.mp4",
+   "label": "purple",
+   "pred": "purple",
+   "top5": [
+    "purple",
+    "bowling",
+    "candy",
+    "fish",
+    "dog"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9766620397567749,
+   "inference_seconds": 4.899
+  },
+  {
+   "filepath": "data/data_77/48124.mp4",
+   "label": "right",
+   "pred": "right",
+   "top5": [
+    "right",
+    "secretary",
+    "last",
+    "meet",
+    "go"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.5679742097854614,
+   "inference_seconds": 5.123
+  },
+  {
+   "filepath": "data/data_79/49174.mp4",
+   "label": "same",
+   "pred": "same",
+   "top5": [
+    "same",
+    "pull",
+    "like",
+    "kiss",
+    "full"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9930893778800964,
+   "inference_seconds": 5.821
+  },
+  {
+   "filepath": "data/data_80/49595.mp4",
+   "label": "school",
+   "pred": "school",
+   "top5": [
+    "school",
+    "white",
+    "like",
+    "cook",
+    "paper"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.999168872833252,
+   "inference_seconds": 5.122
+  },
+  {
+   "filepath": "data/data_80/50037.mp4",
+   "label": "secretary",
+   "pred": "secretary",
+   "top5": [
+    "secretary",
+    "go",
+    "decide",
+    "cook",
+    "meet"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9993513226509094,
+   "inference_seconds": 5.48
+  },
+  {
+   "filepath": "data/data_82/51081.mp4",
+   "label": "shirt",
+   "pred": "shirt",
+   "top5": [
+    "shirt",
+    "white",
+    "like",
+    "fish",
+    "thursday"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.34646040201187134,
+   "inference_seconds": 5.126
+  },
+  {
+   "filepath": "data/data_82/51220.mp4",
+   "label": "short",
+   "pred": "what",
+   "top5": [
+    "what",
+    "pull",
+    "cook",
+    "play",
+    "shirt"
+   ],
+   "top1": false,
+   "top5_hit": false,
+   "confidence": 0.9777471423149109,
+   "inference_seconds": 5.329
+  },
+  {
+   "filepath": "data/data_86/53268.mp4",
+   "label": "son",
+   "pred": "son",
+   "top5": [
+    "son",
+    "right",
+    "graduate",
+    "help",
+    "man"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9995954632759094,
+   "inference_seconds": 4.998
+  },
+  {
+   "filepath": "data/data_90/55362.mp4",
+   "label": "study",
+   "pred": "study",
+   "top5": [
+    "study",
+    "dance",
+    "letter",
+    "walk",
+    "secretary"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9797256588935852,
+   "inference_seconds": 4.757
+  },
+  {
+   "filepath": "data/data_92/56579.mp4",
+   "label": "table",
+   "pred": "table",
+   "top5": [
+    "table",
+    "school",
+    "cheat",
+    "paper",
+    "enjoy"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9993703961372375,
+   "inference_seconds": 4.946
+  },
+  {
+   "filepath": "data/data_93/56841.mp4",
+   "label": "tall",
+   "pred": "tall",
+   "top5": [
+    "tall",
+    "kiss",
+    "candy",
+    "thursday",
+    "but"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9992196559906006,
+   "inference_seconds": 5.784
+  },
+  {
+   "filepath": "data/data_94/57285.mp4",
+   "label": "tell",
+   "pred": "tell",
+   "top5": [
+    "tell",
+    "pizza",
+    "right",
+    "like",
+    "hearing"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9323650002479553,
+   "inference_seconds": 5.151
+  },
+  {
+   "filepath": "data/data_95/57634.mp4",
+   "label": "thanksgiving",
+   "pred": "thanksgiving",
+   "top5": [
+    "thanksgiving",
+    "woman",
+    "thin",
+    "birthday",
+    "apple"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9996293783187866,
+   "inference_seconds": 5.383
+  },
+  {
+   "filepath": "data/data_95/57940.mp4",
+   "label": "thin",
+   "pred": "thin",
+   "top5": [
+    "thin",
+    "woman",
+    "thanksgiving",
+    "corn",
+    "apple"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9992817044258118,
+   "inference_seconds": 5.933
+  },
+  {
+   "filepath": "data/data_96/58365.mp4",
+   "label": "thursday",
+   "pred": "like",
+   "top5": [
+    "like",
+    "white",
+    "thursday",
+    "same",
+    "year"
+   ],
+   "top1": false,
+   "top5_hit": true,
+   "confidence": 0.9864804148674011,
+   "inference_seconds": 5.404
+  },
+  {
+   "filepath": "data/data_96/58499.mp4",
+   "label": "time",
+   "pred": "time",
+   "top5": [
+    "time",
+    "work",
+    "medicine",
+    "doctor",
+    "pull"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.997793436050415,
+   "inference_seconds": 4.997
+  },
+  {
+   "filepath": "data/data_102/62168.mp4",
+   "label": "walk",
+   "pred": "walk",
+   "top5": [
+    "walk",
+    "cook",
+    "what",
+    "dance",
+    "same"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.998895525932312,
+   "inference_seconds": 5.34
+  },
+  {
+   "filepath": "data/data_102/62244.mp4",
+   "label": "want",
+   "pred": "what",
+   "top5": [
+    "what",
+    "pull",
+    "full",
+    "shirt",
+    "now"
+   ],
+   "top1": false,
+   "top5_hit": false,
+   "confidence": 0.8769110441207886,
+   "inference_seconds": 5.305
+  },
+  {
+   "filepath": "data/data_103/62966.mp4",
+   "label": "what",
+   "pred": "what",
+   "top5": [
+    "what",
+    "right",
+    "want",
+    "cook",
+    "dog"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.997080385684967,
+   "inference_seconds": 5.746
+  },
+  {
+   "filepath": "data/data_104/63214.mp4",
+   "label": "white",
+   "pred": "white",
+   "top5": [
+    "white",
+    "year",
+    "fish",
+    "like",
+    "fine"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9938969016075134,
+   "inference_seconds": 5.22
+  },
+  {
+   "filepath": "data/data_104/63225.mp4",
+   "label": "who",
+   "pred": "who",
+   "top5": [
+    "who",
+    "eat",
+    "candy",
+    "bird",
+    "kiss"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9985647797584534,
+   "inference_seconds": 5.109
+  },
+  {
+   "filepath": "data/data_105/63669.mp4",
+   "label": "woman",
+   "pred": "woman",
+   "top5": [
+    "woman",
+    "thin",
+    "apple",
+    "full",
+    "thanksgiving"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.6020187139511108,
+   "inference_seconds": 5.415
+  },
+  {
+   "filepath": "data/data_105/63806.mp4",
+   "label": "work",
+   "pred": "work",
+   "top5": [
+    "work",
+    "year",
+    "change",
+    "help",
+    "can"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9786708950996399,
+   "inference_seconds": 5.202
+  },
+  {
+   "filepath": "data/data_106/64085.mp4",
+   "label": "wrong",
+   "pred": "wrong",
+   "top5": [
+    "wrong",
+    "bed",
+    "mother",
+    "accident",
+    "color"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9969525337219238,
+   "inference_seconds": 5.347
+  },
+  {
+   "filepath": "data/data_106/64218.mp4",
+   "label": "year",
+   "pred": "year",
+   "top5": [
+    "year",
+    "pull",
+    "enjoy",
+    "change",
+    "book"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9996084570884705,
+   "inference_seconds": 4.935
+  },
+  {
+   "filepath": "data/data_106/64288.mp4",
+   "label": "yes",
+   "pred": "yes",
+   "top5": [
+    "yes",
+    "purple",
+    "need",
+    "apple",
+    "hearing"
+   ],
+   "top1": true,
+   "top5_hit": true,
+   "confidence": 0.9323517084121704,
+   "inference_seconds": 4.753
+  }
+ ]
+}

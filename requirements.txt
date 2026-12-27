@@ -1,0 +1,45 @@
+# ---------------------------------------------------------------------------
+# Two-Way ASL Recognition & Translation System - Python dependencies
+#
+# Install with:   pip install -r requirements.txt
+#
+# NOTE ON PYTORCH (Python 3.14 / Windows):
+#   The default `pip install torch` wheel is large. For a smaller CPU-only
+#   build (recommended for this project) run:
+#       pip install torch --index-url https://download.pytorch.org/whl/cpu
+#   If `import torch` fails with [WinError 126] on Windows, install the
+#   "Microsoft Visual C++ Redistributable 2015-2022" and try again
+#   (see README -> Troubleshooting).
+# ---------------------------------------------------------------------------
+
+# --- Web server ------------------------------------------------------------
+fastapi>=0.110
+uvicorn[standard]>=0.29
+# FastAPI 0.165 calls opentelemetry._logs.get_logger() with positional
+# arguments that only exist before 1.46 - keep it below 1.46 or every request
+# fails with "get_logger() takes 1 positional argument".
+opentelemetry-api>=1.44,<1.46
+
+# --- Pretrained sign-recognition model (WLASL / VideoMAE) ------------------
+torch>=2.2
+transformers>=4.40
+huggingface-hub>=0.23
+safetensors>=0.4
+
+# --- Computer vision / arrays ---------------------------------------------
+# numpy 2.x is fine (the code uses no removed 1.x aliases). The upper bound is
+# only there so a future breaking major cannot silently change dtype defaults.
+numpy>=1.26,<3
+# `cv2` is provided by EITHER of these, but never install both: the two
+# packages ship the same module name and overwrite each other. Prefer the
+# plain build; swap the comment if you need contrib modules (we do not).
+opencv-python>=4.9
+# opencv-contrib-python>=4.9
+
+# --- Dataset evaluation (tests/eval_*.py, tools/build_lexicon.py) ----------
+# pyarrow reads datasets/aslg_pc12.parquet; pandas is only used by the tools.
+pyarrow>=14
+pandas>=2.0
+
+# --- Utilities -------------------------------------------------------------
+pydantic>=2.6

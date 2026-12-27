@@ -1,0 +1,48 @@
+# --------------------------------------------------------------------------- #
+# Never commit: auto-downloaded or rebuildable artifacts (hundreds of MB).
+# NB: .gitignore does NOT support trailing comments - comments own their line.
+# --------------------------------------------------------------------------- #
+
+# ~330 MB of weights - backend/model_manager.py downloads these on first run
+models/
+
+# cached .mp4 clips (~130 MB) - fetched by tests/eval_sign_to_text.py
+datasets/wlasl/
+
+# ~40 MB - auto-downloaded by tests/eval_text_to_sign.py when missing
+datasets/aslg_pc12.parquet
+
+# NOTE: the three small index files in datasets/ ARE committed on purpose,
+# because nothing can rebuild them:
+#   wlasl_samples.json         (HF mirror clip index + glosses + bboxes)
+#   WLASL_v0.3.json            (upstream official train/val/test split)
+#   wlasl_official_split.json  (join of the two, built by tools/)
+# The wlasl_eval_*.json / wlasl_webcam_gap.json results are the measured
+# numbers quoted in the README, so they stay too.
+
+# --------------------------------------------------------------------------- #
+# Python
+# --------------------------------------------------------------------------- #
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+*.egg-info/
+.pytest_cache/
+
+# --------------------------------------------------------------------------- #
+# Notebooks
+# --------------------------------------------------------------------------- #
+.ipynb_checkpoints/
+
+# --------------------------------------------------------------------------- #
+# OS / editor noise
+# --------------------------------------------------------------------------- #
+Thumbs.db
+Desktop.ini
+.DS_Store
+*.log
+.vscode/
+.idea/
