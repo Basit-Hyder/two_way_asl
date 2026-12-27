@@ -54,6 +54,7 @@
     player: null,
     cameraStream: null,
     capturing: false,
+    autoTimer: null,       // fallback auto-predict interval (tracker offline)
     lastResult: null,
     statusTimer: null,
   };
@@ -106,7 +107,6 @@
     if (ready) {
       pill.textContent = "✅ Model ready: " + def.label;
       pill.className = "pill pill-ready";
-      $("recognizeBtn").disabled = !state.cameraStream;
     } else if (w.state === "error") {
       pill.textContent = "⚠ " + (w.message || "Model error");
       pill.className = "pill pill-error";
@@ -639,6 +639,7 @@
       $("handCount").textContent = "no hand";
       handState.target = null;
     }
+    updateAutoDetect(lm);          // fully-automatic prediction (no button)
     drawHands();
   }
 
@@ -701,9 +702,28 @@
     if (!ok) {
       $("handGesture").textContent = "Hand overlay unavailable";
       $("handCount").textContent = "offline - camera still works";
+      // No landmarks = no steady-hold detection -> fall back to a timer so
+      // automatic prediction still works (less precise, but never dead).
+      startAutoFallback();
       return;
     }
     if (state.cameraStream) handLoop();
+  }
+
+  /** Timed fallback used only when the MediaPipe hand tracker is offline. */
+  function startAutoFallback() {
+    if (state.autoTimer) return;
+    setAutoStatus("Auto-predict (timer mode)…", true);
+    state.autoTimer = setInterval(() => {
+      if (!state.cameraStream || state.capturing || !autoPredictOn()) return;
+      if (autoModelLoaded() !== true) return;
+      setAutoStatus("Recording 2.5 s…", true);
+      captureAndRecognize();
+    }, 20000);
+  }
+
+  function stopAutoFallback() {
+    if (state.autoTimer) { clearInterval(state.autoTimer); state.autoTimer = null; }
   }
 
   function stopHandTracking() {
@@ -766,10 +786,12 @@
       await video.play().catch(() => {});
       $("camOverlay").hidden = true;
       $("camBtn").textContent = "⏹ Stop camera";
-      $("recognizeBtn").disabled = false;
       $("camStatus").textContent =
-        "Camera live. Fill the dashed box with your upper body, then press Recognize.";
+        "Camera live. Fill the dashed box with your upper body, hold a sign " +
+        "still for a moment - the app predicts it automatically.";
+      setAutoStatus("Looking for your hands…", true);
       $("handCanvas").hidden = false;
+      $("refPanel").hidden = false;      // reference photo beside the camera
       // the guide needs real video dimensions, which arrive one frame later
       video.addEventListener("loadedmetadata", updateGuide, { once: true });
       updateGuide();
@@ -791,17 +813,17 @@
     $("camOverlay").hidden = false;
     $("camOverlay").textContent = "Camera is off";
     $("camBtn").textContent = "📷 Start camera";
-    $("recognizeBtn").disabled = true;
     $("camStatus").textContent = "Camera off.";
     $("camGuide").hidden = true;
+    setAutoStatus("", false);
+    resetAutoDetect();
+    stopAutoFallback();
     stopHandTracking();
   }
 
   /* ------------------------------------------- frame capture + recognize - */
   const FRAMES = 16;            // the pretrained model consumes exactly 16 frames
   const CAPTURE_MS = 2400;      // spread the 16 frames over 2.4 seconds
-
-  $("recognizeBtn").addEventListener("click", captureAndRecognize);
 
   async function captureAndRecognize() {
     if (!state.cameraStream || state.capturing) return;
@@ -829,8 +851,8 @@
     }
 
     state.capturing = true;
-    $("recognizeBtn").disabled = true;
     $("camBtn").disabled = true;
+    setAutoStatus("Analyzing…", true);
 
     try {
       // 1) record the clip --------------------------------------------
@@ -883,10 +905,18 @@
       }
     } finally {
       state.capturing = false;
-      $("recognizeBtn").disabled = !state.cameraStream;
       $("camBtn").disabled = false;
       setTimeout(() => { $("camProgress").hidden = true; $("camProgressFill").style.width = "0%"; }, 600);
       if ($("camCountdown")) $("camCountdown").hidden = true;
+      // Automatic mode: cool down, and wait for the signer to change/reset
+      // the pose before predicting again (never hammer the same held sign).
+      AUTO.awaitingReset = true;
+      AUTO.nextReadyAt = Date.now() + AUTO.COOLDOWN_MS;
+      if (state.cameraStream && autoPredictOn()) {
+        setAutoStatus("Watching again shortly…", true);
+      } else if (state.cameraStream) {
+        setAutoStatus("Auto-predict off", true);
+      }
     }
   }
 
@@ -936,7 +966,232 @@
     });
   }
 
-  /* ------------------------------------------------------ prediction UI - */
+  /* ------------------------------------- fully-automatic sign detection ----
+     There is no Recognize button: while the camera runs the app watches the
+     hand overlay and fires captureAndRecognize() itself once the signer has
+     held a sign STEADY for HOLD_MS. After every result it cools down and
+     waits for the pose to change (or the hands to leave frame) before it
+     fires again - never hammering the same held sign.                      */
+  const AUTO = {
+    HOLD_MS: 1500,          // steady time required before recording starts
+    COOLDOWN_MS: 5000,      // quiet period after each finished prediction
+    MOTION_EPS: 0.02,       // max centroid movement per frame (normalized)
+    steadySince: 0,         // when the current still-hold began
+    prevCx: null,           // previous frame's hand centroid
+    prevCy: null,
+    prevGesture: null,      // gesture observed on the previous frame
+    gestureAtResult: null,  // gesture that produced the last prediction
+    awaitingReset: false,   // true after a result until the pose changes
+    nextReadyAt: 0,         // timestamp when the cooldown ends
+    lastStatusFetch: 0,
+    statusAt: 0,
+  };
+
+  function autoPredictOn() {
+    const cb = $("autoPredict");
+    return !cb || cb.checked;      // checkbox missing -> behave automatically
+  }
+
+  function setAutoStatus(text, show) {
+    const box = $("autoStatus");
+    if (!box) return;
+    box.hidden = !show;
+    if (text) $("autoStatusText").textContent = text;
+  }
+
+  function resetAutoDetect() {
+    AUTO.steadySince = 0;
+    AUTO.prevCx = AUTO.prevCy = null;
+    AUTO.prevGesture = null;
+    AUTO.gestureAtResult = null;
+    AUTO.awaitingReset = false;
+    AUTO.nextReadyAt = 0;
+  }
+
+  /** Cheap readiness probe for the auto-fire decision (null = unknown). */
+  function autoModelLoaded() {
+    const st = state.status;
+    if (!st) return null;
+    const def = st.models.find((m) => m.key === st.default_model);
+    return !!(def && def.loaded);
+  }
+
+  /** Called from onHandResults on every tracked frame. */
+  function updateAutoDetect(lm) {
+    if (!state.cameraStream || state.capturing) { AUTO.steadySince = 0; return; }
+    if (!autoPredictOn()) {
+      AUTO.steadySince = 0;
+      setAutoStatus("Auto-predict off", true);
+      return;
+    }
+    const now = Date.now();
+
+    // --- no hand in frame ------------------------------------------------
+    if (!lm.length) {
+      AUTO.steadySince = 0;
+      AUTO.prevCx = AUTO.prevCy = null;
+      AUTO.prevGesture = null;
+      AUTO.awaitingReset = false;          // hands leaving frame = a reset
+      if (now - AUTO.statusAt > 500) {
+        AUTO.statusAt = now;
+        setAutoStatus("Looking for your hands…", true);
+        $("camStatus").textContent =
+          "Show your hands inside the dashed box - prediction starts automatically.";
+      }
+      return;
+    }
+
+    // --- centroid + gesture of the first hand ----------------------------
+    const h = lm[0];
+    let cx = 0, cy = 0;
+    h.forEach((p) => { cx += p.x; cy += p.y; });
+    cx /= h.length; cy /= h.length;
+    const gesture = classifyGesture(h);
+    const moved = AUTO.prevCx !== null &&
+      Math.hypot(cx - AUTO.prevCx, cy - AUTO.prevCy) > AUTO.MOTION_EPS;
+    const gestureChanged = AUTO.prevGesture !== null && gesture !== AUTO.prevGesture;
+    AUTO.prevCx = cx; AUTO.prevCy = cy; AUTO.prevGesture = gesture;
+
+    // --- after a result: wait for the signer to change pose --------------
+    if (AUTO.awaitingReset) {
+      if (!moved && !gestureChanged) {
+        AUTO.steadySince = 0;
+        if (now - AUTO.statusAt > 600) {
+          AUTO.statusAt = now;
+          setAutoStatus("Waiting for your next sign…", true);
+          $("camStatus").textContent =
+            'Predicted "' + (AUTO.gestureAtResult || "sign") +
+            '". Change your sign (or lower your hands) to predict again.';
+        }
+        return;
+      }
+      AUTO.awaitingReset = false;          // a NEW sign is being formed
+    }
+
+    // --- steady-hold timer ----------------------------------------------
+    if (moved || gestureChanged) {
+      AUTO.steadySince = now;              // motion restarts the hold
+    } else if (!AUTO.steadySince) {
+      AUTO.steadySince = now;
+    }
+    const held = now - AUTO.steadySince;
+
+    if (held < AUTO.HOLD_MS) {
+      if (now - AUTO.statusAt > 350) {
+        AUTO.statusAt = now;
+        if (held < 400) {
+          setAutoStatus("Hold your sign steady…", true);
+          $("camStatus").textContent =
+            "Hand detected - hold the sign still for 1.5 s to auto-predict.";
+        } else {
+          setAutoStatus("Hold still… " + (held / 1000).toFixed(1) + " s", true);
+          $("camStatus").textContent =
+            "Holding steady - recording starts in " +
+            ((AUTO.HOLD_MS - held) / 1000).toFixed(1) + " s…";
+        }
+      }
+      return;
+    }
+
+    // --- hold reached: check cooldown + model, then FIRE -----------------
+    if (now < AUTO.nextReadyAt) {
+      if (now - AUTO.statusAt > 700) {
+        AUTO.statusAt = now;
+        const left = Math.ceil((AUTO.nextReadyAt - now) / 1000);
+        setAutoStatus("Ready in " + left + " s…", true);
+      }
+      return;
+    }
+    const loaded = autoModelLoaded();
+    if (loaded === null) {
+      if (now - AUTO.lastStatusFetch > 3000) {
+        AUTO.lastStatusFetch = now;
+        loadStatus();                       // refresh state.status
+      }
+      AUTO.nextReadyAt = now + 3000;
+      setAutoStatus("Checking the model…", true);
+      return;
+    }
+    if (!loaded) {
+      AUTO.nextReadyAt = now + 3000;
+      setAutoStatus("Model not ready…", true);
+      $("camStatus").textContent =
+        "The pretrained model is not loaded yet - open the 'Vocabulary & " +
+        "Model Info' tab and press 'Load this model'.";
+      return;
+    }
+
+    AUTO.gestureAtResult = gesture;         // what the "reset" must differ from
+    AUTO.steadySince = 0;
+    setAutoStatus("Recording 2.5 s…", true);
+    captureAndRecognize();                  // async; sets state.capturing
+  }
+
+  /* ------------------------------------------------ reference photos ------
+     The manifest maps each WLASL-100 gloss to a JPEG extracted from a real
+     dataset clip (tools/make_reference_images.py), shown beside the camera
+     so the user can copy the pose.                                       */
+  const ref = { promise: null, manifest: null, current: "" };
+
+  /** Shared promise: every caller waits for the SAME fetch, so a caller that
+      arrives while the first request is still in flight gets the manifest,
+      not a premature null (which would stick forever). */
+  function loadReferenceManifest() {
+    if (!ref.promise) {
+      ref.promise = fetch("img/reference/manifest.json", { cache: "no-cache" })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((m) => { ref.manifest = m; return m; })
+        .catch(() => { ref.manifest = null; return null; });
+    }
+    return ref.promise;
+  }
+
+  async function showReference(gloss) {
+    const panel = $("refPanel");
+    if (!panel) return;
+    panel.hidden = false;
+    const img = $("refImage");
+    const cap = $("refCaption");
+    const m = await loadReferenceManifest();
+    const entry = m && gloss ? m[gloss] : null;
+    if (!entry) {
+      img.hidden = true;
+      cap.textContent = gloss
+        ? `No reference photo for "${gloss}" yet - run tools/make_reference_images.py.`
+        : "Reference sign appears here.";
+      return;
+    }
+    ref.current = gloss;
+    img.hidden = false;
+    img.onerror = () => { img.hidden = true; };
+    img.src = "img/reference/" + entry.file;
+    img.alt = "Reference photo of the sign " + gloss;
+    cap.textContent =
+      `Reference: sign "${gloss.toUpperCase()}" - copy this pose, then hold it steady.`;
+  }
+
+  async function fillPracticeSigns() {
+    const sel = $("practiceSign");
+    if (!sel) return;
+    const m = await loadReferenceManifest();
+    if (!m || !Object.keys(m).length) {
+      sel.disabled = true;
+      sel.options[0].text = "reference photos unavailable";
+      return;
+    }
+    Object.keys(m).sort().forEach((g) => {
+      const o = document.createElement("option");
+      o.value = g;
+      o.textContent = g;
+      sel.appendChild(o);
+    });
+  }
+
+  $("practiceSign").addEventListener("change", (e) => {
+    if (e.target.value) showReference(e.target.value);
+  });
+
+
   function renderPrediction(result) {
     $("predWord").textContent = result.gloss.toUpperCase();
 
@@ -948,7 +1203,9 @@
     const box = $("topK");
     box.innerHTML = "";
     result.top_k.forEach((item, i) => {
-      const row = el("div", "topk-row" + (i === 0 ? " best" : ""));
+      const row = el("div", "topk-row" + (i === 0 ? " best" : "") + " clickable");
+      row.title = "Show the reference photo for " + item.gloss;
+      row.addEventListener("click", () => showReference(item.gloss));
       row.appendChild(el("span", "name", item.gloss));
       const bar = el("span", "bar");
       const fill = el("i");
@@ -958,6 +1215,9 @@
       row.appendChild(el("span", "val", fmtPct(item.confidence)));
       box.appendChild(row);
     });
+
+    // Reference photo of the predicted sign, beside the camera.
+    showReference(result.gloss);
 
     $("predMeta").textContent =
       `Model: ${result.model_label} • ${result.num_classes} glosses • ` +
@@ -1226,6 +1486,7 @@
     loadExamples();
     loadVocabulary();
     renderHistory();
+    fillPracticeSigns();
     if (!Voice.ttsSupported) {
       $("ttsStatus").textContent = "Text-to-speech is not available in this browser.";
     }
@@ -1246,6 +1507,16 @@
     renderHistory,
     loadStatus,
     Voice,
+    // exposed for the automated UI test: the automatic detection machine
+    auto: {
+      state: AUTO,
+      update: updateAutoDetect,
+      reset: resetAutoDetect,
+      setAutoStatus,
+      showReference,
+      get awaitingReset() { return AUTO.awaitingReset; },
+      get nextReadyAt() { return AUTO.nextReadyAt; },
+    },
     // exposed for the automated UI test: gesture classification and the
     // preview coordinate mapping are pure functions worth asserting on.
     hand: {

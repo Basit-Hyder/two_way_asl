@@ -145,7 +145,10 @@
 
           <div class="btn-row">
             <button id="camBtn" class="primary">📷 Start camera</button>
-            <button id="recognizeBtn" class="accent" disabled>🧠 Recognize (records 2.5 s)</button>
+            <div id="autoStatus" class="auto-status" hidden>
+              <span class="auto-dot" aria-hidden="true"></span>
+              <span id="autoStatusText">Watching…</span>
+            </div>
           </div>
 
           <div id="handReadout" class="hand-readout" hidden>
@@ -153,8 +156,28 @@
             <span id="handCount" class="muted small">no hand</span>
           </div>
 
+          <!-- Reference photo of the sign: shown beside the camera so you can
+               copy the pose. Auto-shows the predicted sign; the dropdown lets
+               you practise any sign on purpose. -->
+          <div id="refPanel" class="ref-panel" hidden>
+            <img id="refImage" alt="Reference photo of the sign" hidden>
+            <div class="ref-side">
+              <div id="refCaption" class="muted small">Reference sign appears here.</div>
+              <label class="ref-practice">
+                <span class="muted small">Practise a sign:</span>
+                <select id="practiceSign">
+                  <option value="">— pick a sign —</option>
+                </select>
+              </label>
+            </div>
+          </div>
+
           <div class="field-label">Capture framing <span class="muted small">(only the box is sent to the model)</span></div>
           <div class="crop-controls">
+            <label class="crop-row check">
+              <input type="checkbox" id="autoPredict" checked>
+              <span>Auto-predict when I hold a sign still (no button needed)</span>
+            </label>
             <label class="crop-row">
               <span>Zoom</span>
               <input type="range" id="cropZoom" min="0.40" max="1.00" step="0.05" value="0.75">
@@ -184,7 +207,7 @@
           <ol class="instructions">
             <li>Sit about 1&nbsp;m from the camera and fill the <strong>dashed box</strong> with your upper body and hands.</li>
             <li>Keep your <strong>palm facing the camera</strong> and the sign steady.</li>
-            <li>The app records a <strong>2.5&nbsp;second</strong> clip of the box and sends it to the pretrained model.</li>
+            <li>Hold the sign <strong>still for about 1.5&nbsp;seconds</strong> — the app then records a <strong>2.5&nbsp;second</strong> clip of the box automatically and predicts it.</li>
             <li>A plain background and even lighting give the best results.</li>
           </ol>
         </div>

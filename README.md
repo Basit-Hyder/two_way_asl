@@ -129,14 +129,22 @@ library.
 2. Press **📷 Start camera** and allow webcam access.
 3. Position yourself ~1 m away, **upper body and hand in frame**, palm toward
    the camera, plain background (on-screen instructions repeat this).
-4. Press **🧠 Recognize (records 2.5 s)**. The app records 16 frames and sends
-   them to the pretrained model (≈5–8 s on CPU; a progress bar is shown).
-5. The result panel shows:
+4. **No button needed** — detection is fully automatic: hold your sign
+   **still for ~1.5 s** and the app records a 2.5 s clip (16 frames) by
+   itself, sends it to the pretrained model (≈5–35 s on CPU depending on the
+   *Better accuracy* setting) and shows the result. After each prediction it
+   waits for you to change pose, so the same held sign never re-fires.
+5. The **reference photo of the predicted sign** appears beside the camera —
+   copy the pose to improve accuracy. Click any **top-5** row (or use the
+   *Practise a sign* dropdown) to show a different sign's reference.
+6. The result panel shows:
    * the **recognized WLASL gloss** (e.g. `THANK YOU`),
    * the **real softmax confidence** and the **top-5 alternatives** as bars,
+     with a clear warning when confidence is low,
    * model details including the **published test accuracy** of the checkpoint,
-   * the result **spoken aloud**, plus **🔊 Speak** and **🔁 Repeat** buttons.
-6. A **transcript** builds up and a **prediction history table** (time, sign,
+   * the result **spoken aloud** (optional, toggleable), plus **🔊 Speak**
+     and **🔁 Repeat** buttons.
+7. A **transcript** builds up and a **prediction history table** (time, sign,
    confidence, model) can be cleared with one button.
 
 ---
@@ -218,19 +226,20 @@ clips across rows) and it established three facts:
 
 ### The honest, model-card-comparable number — official WLASL test split
 
-`python -m tests.eval_sign_to_text --official test --box --crops 3`, i.e. the
-upstream `test` assignment joined against the mirror (scored **n = 88** of the
-100 mirrored test clips; 12 downloads timed out on the day of the run):
+`python -m tests.eval_sign_to_text --official test` against the upstream
+`test` assignment joined to the mirror — the retry run scored **all 100
+mirrored test clips, zero skipped**:
 
-| | this project (bbox crop + 3-pass TTA) | model card, same split |
-|---|---|---|
-| **top-1** | **62.50 %** | 56.98 % |
-| **top-5** | **89.77 %** | 82.17 % |
+| pipeline | scored | top-1 | top-5 |
+|---|---|---|---|
+| plain single pass | 99* | 60.61 % | 83.84 % |
+| **bbox crop + 3-pass TTA (what the app ships)** | **100** | **63.00 %** | **89.00 %** |
+| model card (same split, same 100 glosses) | ~100 | 56.98 % | 82.17 % |
 
-That is **+5.5 top-1 / +7.6 top-5 points** over the published numbers on the
-same official test split, same 100 glosses. Honest caveats: `n = 88` (the
-model card scored its full test set), and the 12 network-skipped clips could
-move the result by a point or two either way.
+That is **+6.0 top-1 / +6.8 top-5 points** over the published numbers on the
+same official test split, same 100 glosses, with no clips skipped.
+(*the plain run lost one clip to a transient download failure — its earlier
+attempt with 12 timeouts is superseded by this one.)
 
 ---
 

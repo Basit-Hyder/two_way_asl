@@ -463,6 +463,63 @@ select {
 
 .speak-check { margin: 12px 0 2px; }
 
+/* ------------------------------------------- automatic detection status */
+.auto-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: var(--bg-soft);
+  font-size: .85rem;
+  font-weight: 600;
+  color: var(--accent);
+}
+.auto-dot {
+  width: 9px; height: 9px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: auto-pulse 1.4s ease-in-out infinite;
+}
+@keyframes auto-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50%      { opacity: .3; transform: scale(.75); }
+}
+
+/* -------------------------------------------------- reference photos --- */
+.ref-panel {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-top: 12px;
+  padding: 10px;
+  border: 1px dashed var(--line);
+  border-radius: 12px;
+  background: var(--bg-soft);
+}
+.ref-panel img {
+  width: 160px;
+  height: 120px;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid var(--accent);
+  flex: none;
+}
+.ref-side { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.ref-practice { display: flex; flex-direction: column; gap: 4px; }
+.ref-practice select {
+  width: 100%;
+  padding: 7px 9px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--text);
+  font-size: .85rem;
+}
+.topk-row.clickable { cursor: pointer; }
+.topk-row.clickable:hover { filter: brightness(1.25); }
+
 .conf-row {
   display: flex;
   justify-content: space-between;
