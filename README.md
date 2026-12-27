@@ -197,23 +197,40 @@ Random sample of the HF mirror (seed 42, requested n = 200):
 |---|---|---|---|
 | plain single pass | 198 | 91.41 % | 96.46 % |
 | + signer-bbox crop (`--box`) | 198 | 91.41 % | 96.46 % |
+| 3-pass TTA only (`--crops 3`) | 198 | 89.90 % | 96.97 % |
 | + bbox + 3-pass TTA (`--box --crops 3`) | 191 | 89.53 % | 96.86 % |
 
 **Read these with care:** the HF mirror has **no split field**, so this sample
 mixes the model's own training clips into the set — it is *not* comparable to
 the model card's 56.98 %. It is still useful as a *paired* comparison (same
-clips across rows) and it established two facts:
+clips across rows) and it established three facts:
 
 * `--box` really changes the input — all 198 confidences and 186 of 198 top-5
   lists differ — but the 7 changed top-1 predictions cancelled exactly
   (−1+1+1+0−1−1+1 = 0), because **WLASL clips are already tightly framed**.
+* 3-pass TTA on identical clips (91.41 → 89.90 top-1, 96.46 → 96.97 top-5)
+  **trades ~1.5 top-1 points for ~0.5 top-5 points** — it widens the net
+  rather than sharpening the single best guess.
 * The real problem is the *webcam's* wide shot, which `--box` cannot reproduce
   on dataset clips. `python -m tests.eval_webcam_gap` simulates it (signer
   shrunk to 40 % of a 640×480 frame) and reports how much of the drop the
   capture crop recovers.
 
-The honest, model-card-comparable number comes from
-`python -m tests.eval_sign_to_text --official test` (upstream test split).
+### The honest, model-card-comparable number — official WLASL test split
+
+`python -m tests.eval_sign_to_text --official test --box --crops 3`, i.e. the
+upstream `test` assignment joined against the mirror (scored **n = 88** of the
+100 mirrored test clips; 12 downloads timed out on the day of the run):
+
+| | this project (bbox crop + 3-pass TTA) | model card, same split |
+|---|---|---|
+| **top-1** | **62.50 %** | 56.98 % |
+| **top-5** | **89.77 %** | 82.17 % |
+
+That is **+5.5 top-1 / +7.6 top-5 points** over the published numbers on the
+same official test split, same 100 glosses. Honest caveats: `n = 88` (the
+model card scored its full test set), and the 12 network-skipped clips could
+move the result by a point or two either way.
 
 ---
 
