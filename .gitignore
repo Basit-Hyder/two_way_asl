@@ -12,6 +12,9 @@ datasets/wlasl/
 # ~40 MB - auto-downloaded by tests/eval_text_to_sign.py when missing
 datasets/aslg_pc12.parquet
 
+# 74 MB parquet - downloaded by tools/build_static_alphabet.py (Phase 3)
+datasets/asl_alphabet/
+
 # NOTE: the three small index files in datasets/ ARE committed on purpose,
 # because nothing can rebuild them:
 #   wlasl_samples.json         (HF mirror clip index + glosses + bboxes)

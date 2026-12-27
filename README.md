@@ -220,9 +220,9 @@ clips across rows) and it established three facts:
   **trades ~1.5 top-1 points for ~0.5 top-5 points** — it widens the net
   rather than sharpening the single best guess.
 * The real problem is the *webcam's* wide shot, which `--box` cannot reproduce
-  on dataset clips. `python -m tests.eval_webcam_gap` simulates it (signer
-  shrunk to 40 % of a 640×480 frame) and reports how much of the drop the
-  capture crop recovers.
+  on dataset clips. `python -m tests.eval_webcam_gap` measures it — see the
+  **Webcam domain gap** table below (spoiler: −50 points, fully recovered by
+  the capture crop).
 
 ### The honest, model-card-comparable number — official WLASL test split
 
@@ -240,6 +240,25 @@ That is **+6.0 top-1 / +6.8 top-5 points** over the published numbers on the
 same official test split, same 100 glosses, with no clips skipped.
 (*the plain run lost one clip to a transient download failure — its earlier
 attempt with 12 timeouts is superseded by this one.)
+
+### Webcam domain gap — why the capture crop exists (`python -m tests.eval_webcam_gap`)
+
+60 official test clips (seed 42), each shown to the model three ways: its
+native tight framing, a simulated **wide webcam shot** (signer shrunk to 40 %
+of a 640×480 frame), and that same wide shot **cropped back to the signer** —
+exactly what the app's capture box does:
+
+| framing | top-1 | top-5 |
+|---|---|---|
+| tight (the model's native framing) | 61.67 % | 83.33 % |
+| wide (what the app used to send) | **11.67 %** | 28.33 % |
+| **cropped (what the app sends now)** | **63.33 %** | **83.33 %** |
+
+A wide shot costs **50 points** of top-1 — and the capture crop recovers
+**51.7 points (103 % of the gap)**, ending up *above* the native framing
+(the crop is a slightly tighter re-frame than the dataset's own). This is the
+single biggest accuracy win in the sign→text direction, and it is on by
+default in the UI.
 
 ---
 
