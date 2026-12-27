@@ -19,18 +19,29 @@ window.Voice = (function () {
   let recognizer = null;
   let listening = false;
   let chosenVoice = null;
+  let activeOpts = null;   // handlers of the session that owns `recognizer`
+  let session = 0;         // bumped to invalidate handlers of dead sessions
 
   /* ---------------------------------------------------------------- utils */
   function friendlyError(code) {
     const map = {
       "not-allowed": "Microphone permission was denied. Allow the microphone and try again.",
       "service-not-allowed": "Speech recognition service is blocked. You can type instead.",
-      "network": "The speech recognition service could not be reached (network error).",
+      "network": "The speech recognition service could not be reached. " +
+                 "Chrome only allows it on localhost or HTTPS - open the app at " +
+                 "http://localhost:8000 if you are using a plain http:// address.",
       "no-speech": "I did not hear any speech. Click the microphone and speak again.",
       "audio-capture": "No microphone was found. Check your input device.",
       "aborted": "Speech recognition stopped.",
     };
     return map[code] || ("Speech recognition failed (" + code + "). You can type instead.");
+  }
+
+  /** Chrome/Edge expose the Web Speech API only in secure contexts. */
+  function insecureMessage() {
+    return "Speech recognition needs a secure page. Open the app at " +
+           "http://localhost:8000 (or over HTTPS) and click the microphone again. " +
+           "You can type the sentence instead.";
   }
 
   /* ------------------------------------------------- pick a natural voice */
@@ -64,13 +75,28 @@ window.Voice = (function () {
    *  opts.onError(msg)     - human readable problem
    */
   function startListening(opts) {
+    opts = opts || {};
     if (!speechSupported) {
       opts.onError && opts.onError(
         "Speech recognition is not available in this browser. " +
         "Use Google Chrome or Microsoft Edge, or type the sentence instead.");
       return false;
     }
-    if (listening) return true;
+    if (!window.isSecureContext) {
+      opts.onError && opts.onError(insecureMessage());
+      return false;
+    }
+    // Re-entry: a session is still marked active (its onEnd never fired, or a
+    // second caller wants different handlers). Drop the old session FIRST so
+    // its late onEnd/onerror cannot clobber the new caller's UI, then start
+    // fresh with the new handlers instead of silently ignoring them.
+    if (listening) {
+      session++;
+      listening = false;
+      if (recognizer) { try { recognizer.stop(); } catch (e) { /* dead */ } }
+    }
+    const mySession = ++session;
+    activeOpts = opts;
 
     try {
       recognizer = new SpeechRecognition();
@@ -85,6 +111,7 @@ window.Voice = (function () {
     recognizer.maxAlternatives = 1;
 
     recognizer.onresult = function (event) {
+      if (mySession !== session) return;    // stale session
       let interim = "";
       let finalText = "";
       for (let i = event.resultIndex; i < event.results.length; i++) {
@@ -92,18 +119,20 @@ window.Voice = (function () {
         if (r.isFinal) finalText += r[0].transcript;
         else interim += r[0].transcript;
       }
-      if (interim && opts.onInterim) opts.onInterim(interim);
-      if (finalText && opts.onFinal) opts.onFinal(finalText.trim());
+      if (interim && activeOpts.onInterim) activeOpts.onInterim(interim);
+      if (finalText && activeOpts.onFinal) activeOpts.onFinal(finalText.trim());
     };
 
     recognizer.onerror = function (event) {
+      if (mySession !== session) return;    // stale session
       listening = false;
-      if (opts.onError) opts.onError(friendlyError(event.error));
+      if (activeOpts.onError) activeOpts.onError(friendlyError(event.error));
     };
 
     recognizer.onend = function () {
+      if (mySession !== session) return;    // stale session
       listening = false;
-      if (opts.onEnd) opts.onEnd();
+      if (activeOpts.onEnd) activeOpts.onEnd();
     };
 
     try {
@@ -126,11 +155,38 @@ window.Voice = (function () {
   function isListening() { return listening; }
 
   /* ================================================================ TEXT -> SPEECH */
+  /* ---------------------------------------------------------- TTS chunks */
+  let speakToken = 0;   // invalidates an in-flight chunk queue on cancel()
+
   /**
-   * Speak `text` through the computer speakers.
+   * Split text into <=max character pieces so Chrome never hits its
+   * ~15 second utterance cutoff (long sentences otherwise stop mid-word).
+   * Cuts prefer sentence ends, then any punctuation, then word boundaries.
+   */
+  function splitForTTS(text, max) {
+    max = max || 140;
+    const out = [];
+    let rest = String(text).trim();
+    while (rest.length > max) {
+      let cut = -1;
+      for (const sep of [". ", "! ", "? ", "; ", ", ", " "]) {
+        const i = rest.lastIndexOf(sep, max);
+        if (i > max * 0.4) { cut = i + sep.length; break; }
+      }
+      if (cut < 0) cut = max;              // no good boundary - hard cut
+      out.push(rest.slice(0, cut).trim());
+      rest = rest.slice(cut).trim();
+    }
+    if (rest) out.push(rest);
+    return out;
+  }
+
+  /**
+   * Speak `text` through the computer speakers (queued in short chunks so
+   * Chrome's ~15 s utterance limit never truncates a long sentence).
    *  opts.rate   - speed multiplier (default 1)
-   *  opts.onEnd  - called when speech finishes
-   *  opts.onError- called when TTS is unavailable
+   *  opts.onEnd  - called when speech finishes (after the LAST chunk)
+   *  opts.onError- called if TTS is unavailable or playback fails
    * Returns true if speech started.
    */
   function speak(text, opts) {
@@ -143,19 +199,36 @@ window.Voice = (function () {
 
     try {
       window.speechSynthesis.cancel();          // stop anything still speaking
-      const utter = new SpeechSynthesisUtterance(text);
-      if (!chosenVoice) pickVoice();
-      if (chosenVoice) utter.voice = chosenVoice;
-      utter.lang = (chosenVoice && chosenVoice.lang) || "en-US";
-      utter.rate = opts.rate || 1;
-      utter.pitch = 1;
-      utter.onend = function () { opts.onEnd && opts.onEnd(); };
-      utter.onerror = function (e) {
-        if (e.error !== "interrupted" && e.error !== "canceled") {
+      const myToken = ++speakToken;
+      const chunks = splitForTTS(text);
+      let idx = 0;
+
+      const speakNext = function () {
+        if (myToken !== speakToken) return;         // cancelled / superseded
+        if (idx >= chunks.length) { opts.onEnd && opts.onEnd(); return; }
+        const utter = new SpeechSynthesisUtterance(chunks[idx++]);
+        if (!chosenVoice) pickVoice();
+        if (chosenVoice) utter.voice = chosenVoice;
+        utter.lang = (chosenVoice && chosenVoice.lang) || "en-US";
+        utter.rate = opts.rate || 1;
+        utter.pitch = 1;
+        utter.onend = function () {
+          if (myToken !== speakToken) return;
+          // Chrome occasionally stalls between queued chunks - nudge it.
+          if (idx < chunks.length) {
+            try { window.speechSynthesis.resume(); } catch (e) { /* ignore */ }
+          }
+          speakNext();
+        };
+        utter.onerror = function (e) {
+          if (e.error === "interrupted" || e.error === "canceled") return; // our cancel()
+          if (myToken !== speakToken) return;
           opts.onError && opts.onError("Speech playback failed (" + e.error + ").");
-        }
+        };
+        window.speechSynthesis.speak(utter);
       };
-      window.speechSynthesis.speak(utter);
+
+      speakNext();
       return true;
     } catch (err) {
       opts.onError && opts.onError("Speech playback failed: " + err.message);
@@ -165,6 +238,7 @@ window.Voice = (function () {
 
   function stopSpeaking() {
     if (ttsSupported) window.speechSynthesis.cancel();
+    speakToken++;                            // kill any queued chunk chain
   }
 
   /** Turn a gloss like "thank-you" / "school" into a speakable sentence. */
@@ -182,6 +256,7 @@ window.Voice = (function () {
     isListening,
     speak,
     stopSpeaking,
+    splitForTTS,
     glossToSpeech,
     get voiceName() { return chosenVoice ? chosenVoice.name : null; },
   };

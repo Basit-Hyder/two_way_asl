@@ -187,7 +187,7 @@
         if (Date.now() < micErrorUntil) return;   // keep the real error visible
         $("micHint").style.color = "";
         $("micHint").textContent = Voice.speechSupported
-          ? "Speech recognition runs in Chrome / Edge. You can always type instead."
+          ? "Speech recognition runs in Chrome / Edge on localhost or HTTPS. You can always type instead."
           : "Speech recognition is not available in this browser - please type instead.";
       },
     });
@@ -723,9 +723,37 @@
     }
   });
 
+  /** Human-readable camera failure text (permission, missing device, ...). */
+  function cameraErrorText(err) {
+    if (!window.isSecureContext || !navigator.mediaDevices ||
+        !navigator.mediaDevices.getUserMedia) {
+      return "Camera access needs a secure page. Open the app at " +
+             "http://localhost:8000 in Chrome or Edge, then start the camera again.";
+    }
+    const map = {
+      NotAllowedError: "Camera permission was denied. Allow the camera for this page " +
+                       "(click the 📷 icon in the address bar) and try again.",
+      NotFoundError: "No camera was found. Connect a webcam and try again.",
+      NotReadableError: "The camera is already in use by another app. " +
+                        "Close Zoom/Teams/etc. and try again.",
+      OverconstrainedError: "Your camera does not support the requested settings.",
+      SecurityError: "The browser blocked camera access on this page. " +
+                     "Open the app at http://localhost:8000.",
+    };
+    return map[err.name] || ("Camera unavailable: " + err.message);
+  }
+
   $("camBtn").addEventListener("click", async () => {
     if (state.cameraStream) {
       stopCamera();
+      return;
+    }
+    // Chrome exposes getUserMedia only in secure contexts; without this guard
+    // the user would see a cryptic "Cannot read properties of undefined".
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      $("camOverlay").hidden = false;
+      $("camOverlay").textContent = cameraErrorText(new Error("unsupported"));
+      $("camStatus").textContent = "Camera could not be started.";
       return;
     }
     try {
@@ -748,9 +776,7 @@
       startHandTracking();
     } catch (err) {
       $("camOverlay").hidden = false;
-      $("camOverlay").textContent =
-        "Camera unavailable: " + err.message +
-        " - allow camera permission and check no other app is using it.";
+      $("camOverlay").textContent = cameraErrorText(err);
       $("camStatus").textContent = "Camera could not be started.";
       stopHandTracking();
     }
@@ -809,7 +835,11 @@
     try {
       // 1) record the clip --------------------------------------------
       const frames = await recordClip();
-      if (!frames.length) throw new Error("Could not capture video frames.");
+      if (!frames.length) {
+        throw new Error(
+          "No frames could be read from the camera. The feed may still be " +
+          "starting - wait a second and try again.");
+      }
 
       // 2) send it to the pretrained model ----------------------------
       $("camCountdown").hidden = true;
@@ -822,8 +852,8 @@
       $("camStatus").textContent =
         `Analyzing ${frames.length} frames with the pretrained VideoMAE model ` +
         (crops > 1
-          ? `(${crops} passes for better accuracy, about ${8 * crops} seconds on CPU)…`
-          : "(about 5-10 seconds on CPU)…");
+          ? `(${crops} passes for better accuracy, about ${11 * crops} seconds on CPU)…`
+          : "(about 5-12 seconds on CPU)…");
       $("predWord").textContent = "…";
 
       const modelKey = state.status ? state.status.default_model : null;
@@ -833,7 +863,13 @@
       renderPrediction(result);
       addHistory(result);
       appendTranscript(result.gloss);
-      speakResult(result.gloss, "Recognized and spoken.");
+      // Auto-speaking every result gets noisy (and will be much noisier once
+      // predictions fire automatically), so the user can turn it off.
+      if ($("autoSpeak") && $("autoSpeak").checked) {
+        speakResult(result.gloss, "Recognized and spoken.");
+      } else {
+        $("ttsStatus").textContent = 'Press 🔊 to speak "' + result.gloss + '".';
+      }
     } catch (err) {
       $("predWord").textContent = "—";
       $("camStatus").textContent = "Recognition failed: " + err.message;
@@ -932,8 +968,18 @@
 
     $("speakBtn").disabled = false;
     $("repeatBtn").disabled = false;
-    $("camStatus").textContent =
-      `Predicted "${result.gloss}" at ${fmtPct(conf)} confidence.`;
+    if (conf < 0.5) {
+      // Honest, actionable feedback instead of a bare number.
+      $("camStatus").textContent =
+        `Predicted "${result.gloss}" but confidence is low (${fmtPct(conf)}). ` +
+        "Fill the dashed box with your upper body, hold the sign steady for the " +
+        "whole 2.5 s, and try again - or switch on 'Better accuracy' below.";
+      $("predWord").classList.add("low-conf");
+    } else {
+      $("camStatus").textContent =
+        `Predicted "${result.gloss}" at ${fmtPct(conf)} confidence.`;
+      $("predWord").classList.remove("low-conf");
+    }
   }
 
   /* ------------------------------------------------------- TTS controls - */

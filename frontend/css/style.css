@@ -456,7 +456,12 @@ select {
   align-items: center;
   justify-content: center;
   word-break: break-word;
+  transition: border-color .25s, color .25s;
 }
+/* low-confidence predictions are highlighted so the user redoes the sign */
+.pred-word.low-conf { border-color: var(--warn); color: var(--warn); }
+
+.speak-check { margin: 12px 0 2px; }
 
 .conf-row {
   display: flex;

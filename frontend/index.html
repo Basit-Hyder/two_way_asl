@@ -47,7 +47,7 @@
             </button>
             <div class="mic-text">
               <strong id="micLabel">Click the microphone and speak</strong>
-              <div id="micHint" class="muted small">Speech recognition runs in Chrome / Edge. You can always type instead.</div>
+              <div id="micHint" class="muted small">Speech recognition runs in Chrome / Edge on localhost or HTTPS. You can always type instead.</div>
             </div>
           </div>
 
@@ -207,6 +207,11 @@
           <div id="topK" class="topk"><div class="muted">No prediction yet.</div></div>
 
           <div id="predMeta" class="muted small"></div>
+
+          <label class="crop-row check speak-check">
+            <input type="checkbox" id="autoSpeak" checked>
+            <span>Speak every result automatically</span>
+          </label>
 
           <div class="btn-row">
             <button id="speakBtn" disabled>🔊 Speak result</button>
