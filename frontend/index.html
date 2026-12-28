@@ -157,13 +157,25 @@
             <span id="handCount" class="muted small">no hand</span>
           </div>
 
+          <!-- Fingerspelling assembly: live letters accumulate into a word
+               while your hand stays visible (works for ANY word). -->
+          <div id="spelledRow" class="spelled-row" hidden>
+            <span class="spelled-label">Fingerspelled:</span>
+            <span id="handSpelled" class="spelled-word">—</span>
+            <span class="muted small">lower your hand to clear</span>
+          </div>
+
           <!-- Reference photo of the sign: shown beside the camera so you can
-               copy the pose. Auto-shows the predicted sign; the dropdown lets
-               you practise any sign on purpose. -->
+               copy the pose. Auto-shows the predicted sign; the chips and
+               dropdown let you practise any recognized sign on purpose. -->
           <div id="refPanel" class="ref-panel" hidden>
             <img id="refImage" alt="Reference photo of the sign" hidden>
             <div class="ref-side">
               <div id="refCaption" class="muted small">Reference sign appears here.</div>
+              <div class="demo-words">
+                <div class="muted small"><strong>Recognized words:</strong> tap one to see its sign — <strong>only these 100 words</strong> can be predicted from full signs.</div>
+                <div id="demoWordChips" class="word-chips"></div>
+              </div>
               <label class="ref-practice">
                 <span class="muted small">Practise a sign:</span>
                 <select id="practiceSign">
@@ -177,7 +189,7 @@
           <div class="crop-controls">
             <label class="crop-row check">
               <input type="checkbox" id="autoPredict" checked>
-              <span>Auto-predict when I hold a sign still (no button needed)</span>
+              <span>Auto-predict: hold still to arm, then sign during recording (no button needed)</span>
             </label>
             <label class="crop-row">
               <span>Zoom</span>
@@ -207,9 +219,9 @@
           <div class="field-label">Camera positioning</div>
           <ol class="instructions">
             <li>Sit about 1&nbsp;m from the camera and fill the <strong>dashed box</strong> with your upper body and hands.</li>
-            <li>Keep your <strong>palm facing the camera</strong> and the sign steady.</li>
-            <li>Hold the sign <strong>still for about 1.5&nbsp;seconds</strong> — the app then records a <strong>2.5&nbsp;second</strong> clip of the box automatically and predicts it.</li>
-            <li>A plain background and even lighting give the best results.</li>
+            <li>Keep your <strong>palm facing the camera</strong>, plain background and even lighting.</li>
+            <li><strong>Two steps:</strong> hold any pose <strong>still for ~1.5&nbsp;s</strong> to <strong>arm</strong> the recorder — then <strong>perform your sign</strong> while the <strong>“SIGN NOW”</strong> countdown runs (the full movement is what the model needs).</li>
+            <li>Sign one of the <strong>100 recognized words</strong> (chip list beside the camera) — anything else can never be predicted by a 100-class model.</li>
           </ol>
         </div>
 

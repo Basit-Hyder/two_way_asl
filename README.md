@@ -5,7 +5,7 @@ A complete, working AI project that translates **in both directions**:
 | Direction | What the user does | What the system does |
 |---|---|---|
 | **A. Voice/Text → Sign** | Speaks into the microphone (or types an English sentence) | NLP applies real ASL grammar rules → a **rigidly animated 3D avatar** performs the signs, with play / pause / replay / speed controls |
-| **B. Sign → Text/Voice** | Performs an ASL sign in front of the webcam | A **pretrained VideoMAE transformer** (WLASL weights, auto-downloaded) classifies a 2.5-second clip → shows the word + real confidence → **speaks it aloud** through the speakers |
+| **B. Sign → Text/Voice** | Performs an ASL sign in front of the webcam | A **pretrained VideoMAE transformer** (WLASL weights, auto-downloaded) classifies a 3.2-second clip → shows the word + real confidence → **speaks it aloud** through the speakers |
 
 No training step, no manual dataset collection: the recognition model is a real,
 publicly published pretrained checkpoint that downloads and loads automatically
@@ -45,7 +45,7 @@ FEATURE A:  English  →  ASL avatar
 
 FEATURE B:  ASL sign  →  text + speech
 ┌──────────┐   ┌──────────────────────┐   ┌───────────────────────┐   ┌──────────────┐
-│ Webcam   │──▶│ 16 frames / 2.5 s    │──▶│ Pretrained VideoMAE   │──▶│ Word + top-5 │
+│ Webcam   │──▶│ 16 frames / 3.2 s    │──▶│ Pretrained VideoMAE   │──▶│ Word + top-5 │
 │ (browser)│   │ sent as JPEG base64  │   │ (WLASL-100, 100 gloss)│   │ + speech out │
 └──────────┘   └──────────────────────┘   └───────────────────────┘   └──────────────┘
 ```
@@ -129,22 +129,34 @@ library.
 2. Press **📷 Start camera** and allow webcam access.
 3. Position yourself ~1 m away, **upper body and hand in frame**, palm toward
    the camera, plain background (on-screen instructions repeat this).
-4. **No button needed** — detection is fully automatic: hold your sign
-   **still for ~1.5 s** and the app records a 2.5 s clip (16 frames) by
-   itself, sends it to the pretrained model (≈5–35 s on CPU depending on the
-   *Better accuracy* setting) and shows the result. After each prediction it
-   waits for you to change pose, so the same held sign never re-fires.
-5. The **reference photo of the predicted sign** appears beside the camera —
-   copy the pose to improve accuracy. Click any **top-5** row (or use the
-   *Practise a sign* dropdown) to show a different sign's reference.
-6. The result panel shows:
+4. **No button needed** — detection is fully automatic, in **two steps**:
+   hold **still for ~1.5 s** to **arm** the recorder, then **perform the
+   full sign** while the **“SIGN NOW”** countdown runs. The app records a
+   3.2 s clip (16 frames), sends it to the pretrained model (≈5–35 s on CPU
+   depending on the *Better accuracy* setting) and shows the result. After
+   each prediction it waits for you to change pose, so the same held sign
+   never re-fires. (Arming while still and *moving during* the recording is
+   essential — a model trained on video needs the movement, not a frozen
+   pose.)
+5. **Only 100 words can be predicted** — the model is a 100-class WLASL
+   checkpoint. The **chip list beside the camera** shows exactly those words;
+   tap a chip to see its reference photo. Signing anything else (HELLO,
+   NAME, …) can never come out right, so stick to the chips.
+6. **Fingerspelling fallback:** while your hand is tracked, each confident
+   letter you hold for ~0.7 s is appended to the **“Fingerspelled:”** row —
+   build any word letter by letter, then lower your hand to clear it. This
+   works for *words outside* the 100-class vocabulary.
+7. The **reference photo of the predicted sign** appears beside the camera —
+   copy the pose to improve accuracy. Click any **top-5** row, a **chip**, or
+   use the *Practise a sign* dropdown to show a different sign's reference.
+8. The result panel shows:
    * the **recognized WLASL gloss** (e.g. `THANK YOU`),
    * the **real softmax confidence** and the **top-5 alternatives** as bars,
      with a clear warning when confidence is low,
    * model details including the **published test accuracy** of the checkpoint,
    * the result **spoken aloud** (optional, toggleable), plus **🔊 Speak**
      and **🔁 Repeat** buttons.
-7. A **transcript** builds up and a **prediction history table** (time, sign,
+9. A **transcript** builds up and a **prediction history table** (time, sign,
    confidence, model) can be cleared with one button.
 
 ---
@@ -272,21 +284,26 @@ serves it from `POST /api/recognize_static` (**< 1 ms** on CPU):
 * **Method** — MediaPipe extracts 21 hand landmarks per image → a shared
   normalization (wrist origin, unit scale, canonical rotation — the *same*
   function runs at train time and at serve time, so the two can never drift)
-  → stratified 80/20 split (seed 42) → ×3 geometric augmentation on the
-  train side only → `MLPClassifier(128, 64)`.
+  → stratified 80/20 split (seed 42) → ×5 geometric augmentation on the
+  train side only (34,510 samples) → `MLPClassifier(128, 64)`,
+  up to 150 iterations with early stopping.
 * **Result** (honest held-out numbers, `datasets/static_alphabet_eval.json`):
 
 | Metric | Score |
 |---|---|
 | hands extracted / skipped (no hand in image) | 8,628 / 2,245 |
 | held-out test samples | 1,726 |
-| **top-1** | **92.35 %** |
-| **top-3** | **98.26 %** |
-| hardest letters (recall) | Q 78.9 %, P 83.1 %, G 83.3 % |
+| **top-1** | **94.15 %** |
+| **top-3** | **98.38 %** |
+| hardest letters (recall) | X 81.3 %, P 86.2 %, M 87.1 % |
 
 **In the app:** while your hand is tracked, the letter you are forming shows
 live next to the gesture readout (green = confident, amber `?` = below the
-0.55 confidence threshold), throttled to one request per 700 ms. The 26
+0.55 confidence threshold), throttled to one request per 700 ms. A confident
+letter that stays stable for **0.7 s** is appended to the *Fingerspelled:*
+row, so you can spell **any word** outside the 100-class vocabulary; lowering
+your hand clears the word after a 1.5 s grace period (so a one-frame tracking
+flicker never wipes it). The 26
 letter reference photos (`frontend/img/reference/letters/`) merged into the
 manifest so you can copy each fingerspelled pose.
 
@@ -553,7 +570,7 @@ numbers)](#pretrained-model-details-honest-numbers) and
 | Microphone button says permission denied | Allow microphone access for `http://127.0.0.1:8000` in the browser's site settings |
 | Camera button says permission denied | Allow camera access, and close other apps that may be using the webcam |
 | Avatar stage says the engine is missing | Make sure `frontend/js/avatar.js` and `frontend/js/signplayer.js` exist, then hard-refresh (Ctrl+F5) |
-| Predictions look random on static images | The model expects a **video clip of a real sign**; hold the sign steady during the 2.5 s recording |
+| Predictions look random on static images | The model expects a **video clip of a real sign**: hold ~1.5 s to arm, then **move during the 3.2 s “SIGN NOW” recording** — and only the 100 chip-listed words are in its vocabulary |
 
 ---
 

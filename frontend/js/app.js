@@ -609,7 +609,13 @@
     lastAt: 0,
     inflight: false,
     lastLetter: "",
+    pending: "",         // letter currently being held for fingerspelling
+    pendingSince: 0,
+    spelled: "",         // letters committed so far
+    clearTimer: null,    // delayed wipe while the tracker re-acquires a hand
     MIN_INTERVAL_MS: 700,
+    COMMIT_MS: 700,      // a letter must stay stable this long to be committed
+                         // (== the request throttle, so it commits on the 1st confirmation)
   };
 
   async function updateStaticReadout() {
@@ -637,17 +643,64 @@
       if (!res.ok) return;
       const data = await res.json();
       span.hidden = false;
-      const letter = data.certain ? data.gloss : "?";
+      const certain = !!data.certain;
+      const letter = certain ? data.gloss : "?";
       if (letter !== STATIC_READOUT.lastLetter) {
         STATIC_READOUT.lastLetter = letter;
         span.textContent = letter;
-        span.classList.toggle("uncertain", !data.certain);
+        span.classList.toggle("uncertain", !certain);
+      }
+
+      // --- fingerspelling assembly: a confident letter that stays stable
+      // for COMMIT_MS is appended to the word (works for ANY word) ---
+      cancelSpelledClear();
+      const now = Date.now();
+      if (!certain) {
+        STATIC_READOUT.pending = "";             // never accumulate guesses
+      } else if (letter !== STATIC_READOUT.pending) {
+        STATIC_READOUT.pending = letter;         // (re)start the hold timer
+        STATIC_READOUT.pendingSince = now;
+      } else if (STATIC_READOUT.spelled.slice(-1) !== letter &&
+                 now - STATIC_READOUT.pendingSince >= STATIC_READOUT.COMMIT_MS) {
+        STATIC_READOUT.spelled += letter;
+        renderSpelled();
       }
     } catch (e) {
       /* network hiccup - keep trying on the next tick */
     } finally {
       STATIC_READOUT.inflight = false;
     }
+  }
+
+  function renderSpelled() {
+    const row = $("spelledRow"), word = $("handSpelled");
+    if (!row || !word) return;
+    row.hidden = !STATIC_READOUT.spelled;
+    word.textContent = STATIC_READOUT.spelled || "—";
+  }
+
+  /** Delayed clear: a one-frame tracking flicker must not wipe the word. */
+  function scheduleSpelledClear() {
+    if (STATIC_READOUT.clearTimer) return;
+    STATIC_READOUT.clearTimer = setTimeout(() => {
+      STATIC_READOUT.clearTimer = null;
+      clearSpelled();
+    }, 1500);
+  }
+
+  function cancelSpelledClear() {
+    if (STATIC_READOUT.clearTimer) {
+      clearTimeout(STATIC_READOUT.clearTimer);
+      STATIC_READOUT.clearTimer = null;
+    }
+  }
+
+  function clearSpelled() {
+    cancelSpelledClear();
+    STATIC_READOUT.spelled = "";
+    STATIC_READOUT.pending = "";
+    STATIC_READOUT.pendingSince = 0;
+    renderSpelled();
   }
 
   function onHandResults(results) {
@@ -692,6 +745,7 @@
       handState.target = null;
       const letterSpan = $("handLetter");
       if (letterSpan) { letterSpan.hidden = true; STATIC_READOUT.lastLetter = ""; }
+      scheduleSpelledClear();   // tracker lost the hand -> wipe after 1.5 s
     }
     if (shown) updateStaticReadout();   // live letter preview (independent of auto-predict)
     updateAutoDetect(lm);          // fully-automatic prediction (no button)
@@ -772,7 +826,7 @@
     state.autoTimer = setInterval(() => {
       if (!state.cameraStream || state.capturing || !autoPredictOn()) return;
       if (autoModelLoaded() !== true) return;
-      setAutoStatus("Recording 2.5 s…", true);
+      setAutoStatus("Sign now! Recording…", true);
       captureAndRecognize();
     }, 20000);
   }
@@ -842,8 +896,8 @@
       $("camOverlay").hidden = true;
       $("camBtn").textContent = "⏹ Stop camera";
       $("camStatus").textContent =
-        "Camera live. Fill the dashed box with your upper body, hold a sign " +
-        "still for a moment - the app predicts it automatically.";
+        "Camera live. Hold still 1.5 s to arm, then PERFORM your sign during " +
+        "the 'SIGN NOW' countdown - the app predicts automatically.";
       setAutoStatus("Looking for your hands…", true);
       $("handCanvas").hidden = false;
       $("refPanel").hidden = false;      // reference photo beside the camera
@@ -873,12 +927,14 @@
     setAutoStatus("", false);
     resetAutoDetect();
     stopAutoFallback();
+    clearSpelled();
     stopHandTracking();
   }
 
   /* ------------------------------------------- frame capture + recognize - */
   const FRAMES = 16;            // the pretrained model consumes exactly 16 frames
-  const CAPTURE_MS = 2400;      // spread the 16 frames over 2.4 seconds
+  const CAPTURE_MS = 3200;      // spread the 16 frames over 3.2 seconds so the
+                                // FULL movement fits (sign during "SIGN NOW")
 
   async function captureAndRecognize() {
     if (!state.cameraStream || state.capturing) return;
@@ -994,7 +1050,8 @@
       const timer = setInterval(() => {
         if (!state.cameraStream) { clearInterval(timer); resolve(frames); return; }
         const remain = Math.max(0, (CAPTURE_MS - (Date.now() - started)) / 1000);
-        $("camCountdown").textContent = remain > 0.05 ? remain.toFixed(1) + "s" : "";
+        $("camCountdown").textContent =
+          remain > 0.05 ? "SIGN NOW  " + remain.toFixed(1) + "s" : "";
         $("camProgress").hidden = false;
         $("camProgressFill").style.width =
           Math.min(100, ((Date.now() - started) / CAPTURE_MS) * 100) + "%";
@@ -1135,9 +1192,10 @@
       if (now - AUTO.statusAt > 350) {
         AUTO.statusAt = now;
         if (held < 400) {
-          setAutoStatus("Hold your sign steady…", true);
+          setAutoStatus("Hold to arm…", true);
           $("camStatus").textContent =
-            "Hand detected - hold the sign still for 1.5 s to auto-predict.";
+            "Hand detected - hold still for 1.5 s to arm the recorder, " +
+            "then PERFORM your sign during the countdown.";
         } else {
           setAutoStatus("Hold still… " + (held / 1000).toFixed(1) + " s", true);
           $("camStatus").textContent =
@@ -1242,6 +1300,31 @@
     });
   }
 
+  /** The 100 words the video model can actually predict, as tap-to-see
+      chips beside the camera - so nobody signs a word the 100-class model
+      has never heard of and gets a guaranteed-wrong answer. */
+  async function fillDemoWords() {
+    const box = $("demoWordChips");
+    if (!box) return;
+    const m = await loadReferenceManifest();
+    if (!m) return;
+    Object.keys(m).sort().forEach((g) => {
+      const entry = m[g];
+      if (entry && entry.file && entry.file.indexOf("letters/") === 0) return;
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "word-chip";
+      b.textContent = g;
+      b.title = "Show the reference photo for " + g;
+      b.addEventListener("click", () => {
+        showReference(g);
+        const sel = $("practiceSign");
+        if (sel) sel.value = g;
+      });
+      box.appendChild(b);
+    });
+  }
+
   $("practiceSign").addEventListener("change", (e) => {
     if (e.target.value) showReference(e.target.value);
   });
@@ -1287,8 +1370,9 @@
       // Honest, actionable feedback instead of a bare number.
       $("camStatus").textContent =
         `Predicted "${result.gloss}" but confidence is low (${fmtPct(conf)}). ` +
-        "Fill the dashed box with your upper body, hold the sign steady for the " +
-        "whole 2.5 s, and try again - or switch on 'Better accuracy' below.";
+        "Sign a word from the 100-word list beside the camera, make the full " +
+        "movement during the 'SIGN NOW' countdown, and fill the dashed box " +
+        "with your upper body - then try again.";
       $("predWord").classList.add("low-conf");
     } else {
       $("camStatus").textContent =
@@ -1542,6 +1626,7 @@
     loadVocabulary();
     renderHistory();
     fillPracticeSigns();
+    fillDemoWords();
     if (!Voice.ttsSupported) {
       $("ttsStatus").textContent = "Text-to-speech is not available in this browser.";
     }

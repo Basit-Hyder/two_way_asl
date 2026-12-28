@@ -54,7 +54,7 @@ MANIFEST = REF_DIR / "manifest.json"
 
 SEED = 42
 TEST_FRAC = 0.2
-AUG_FACTOR = 3                # augmented copies of every training sample
+AUG_FACTOR = 5                # augmented copies of every training sample
 LETTER_W, LETTER_H = 320, 240
 
 
@@ -206,7 +206,7 @@ def main() -> int:
     from sklearn.neural_network import MLPClassifier
 
     clf = MLPClassifier(hidden_layer_sizes=(128, 64), activation="relu",
-                        alpha=1e-4, batch_size=128, max_iter=80,
+                        alpha=1e-4, batch_size=128, max_iter=150,
                         early_stopping=True, validation_fraction=0.1,
                         n_iter_no_change=10, random_state=SEED, verbose=True)
     clf.fit(Xtr, ytr)
