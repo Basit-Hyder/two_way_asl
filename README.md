@@ -629,6 +629,7 @@ numbers)](#pretrained-model-details-honest-numbers) and
 | Camera button says permission denied | Allow camera access, and close other apps that may be using the webcam |
 | Avatar stage says the engine is missing | Make sure `frontend/js/avatar.js` and `frontend/js/signplayer.js` exist, then hard-refresh (Ctrl+F5) |
 | Predictions look random on static images | The model expects a **video clip of a real sign**: hold ~1.5 s to arm, then **move during the 3.2 s “SIGN NOW” recording** — and only the 100 chip-listed words are in its vocabulary |
+| Camera preview shows a **crossed-camera icon / black box** although the button says *Stop camera* | The browser opened the stream but the OS delivers **no pictures**. Close other apps using the camera (Zoom/Teams), check the privacy shutter or Fn camera key, allow the camera for this site (icon in the address bar), then press **Stop camera → Start camera**. The app now detects this itself and shows the same advice over the preview |
 
 ---
 

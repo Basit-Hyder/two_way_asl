@@ -906,6 +906,7 @@
       video.addEventListener("loadedmetadata", updateGuide, { once: true });
       updateGuide();
       startHandTracking();
+      startFrameWatch(stream);
     } catch (err) {
       $("camOverlay").hidden = false;
       $("camOverlay").textContent = cameraErrorText(err);
@@ -919,6 +920,7 @@
       state.cameraStream.getTracks().forEach((t) => t.stop());
       state.cameraStream = null;
     }
+    stopFrameWatch();
     video.srcObject = null;
     $("camOverlay").hidden = false;
     $("camOverlay").textContent = "Camera is off";
@@ -930,6 +932,81 @@
     stopAutoFallback();
     clearSpelled();
     stopHandTracking();
+  }
+
+  /* ------------------------------------------ camera frame watchdog ------
+     getUserMedia can SUCCEED while the OS/driver delivers no pictures at
+     all (privacy shutter closed, another app holding the device, permission
+     revoked mid-session). Chrome then paints its own crossed-camera
+     placeholder over the <video> and the user just sees a black box.
+     This watchdog counts REAL presented frames and explains the state in
+     plain words, then hides the message the moment a picture arrives. */
+  const FRAME_WATCH = { timer: 0, lastCount: null, lastFrameAt: 0, warned: false };
+
+  function cameraFrameCount() {
+    if (typeof video.getVideoPlaybackQuality === "function") {
+      const q = video.getVideoPlaybackQuality();
+      if (q && q.totalVideoFrames > 0) return q.totalVideoFrames;
+    }
+    return video.currentTime;            // advances only while frames arrive
+  }
+
+  function startFrameWatch(stream) {
+    stopFrameWatch();
+    FRAME_WATCH.lastCount = cameraFrameCount();
+    FRAME_WATCH.lastFrameAt = performance.now();
+    FRAME_WATCH.warned = false;
+
+    // permission revoked / device yanked -> shut down cleanly with a reason
+    const vt = stream && stream.getVideoTracks ? stream.getVideoTracks()[0] : null;
+    if (vt) {
+      vt.addEventListener("ended", () => {
+        if (state.cameraStream === stream) {
+          stopCamera();
+          $("camOverlay").hidden = false;
+          $("camOverlay").textContent =
+            "The camera was disconnected or its permission was revoked. " +
+            "Press Start camera to try again.";
+        }
+      });
+    }
+
+    FRAME_WATCH.timer = setInterval(() => {
+      if (!state.cameraStream) { stopFrameWatch(); return; }
+      if (document.hidden) return;        // background tabs can pause video
+      const c = cameraFrameCount();
+      if (c !== FRAME_WATCH.lastCount) {
+        FRAME_WATCH.lastCount = c;
+        FRAME_WATCH.lastFrameAt = performance.now();
+        if (FRAME_WATCH.warned) {         // picture came back -> clear warning
+          FRAME_WATCH.warned = false;
+          $("camOverlay").hidden = true;
+          $("camStatus").textContent =
+            "Camera live. Hold still 1.5 s to arm, then PERFORM your sign " +
+            "during the 'SIGN NOW' countdown - the app predicts automatically.";
+        }
+        return;
+      }
+      if (!FRAME_WATCH.warned &&
+          performance.now() - FRAME_WATCH.lastFrameAt > 3500) {
+        FRAME_WATCH.warned = true;
+        $("camOverlay").hidden = false;
+        $("camOverlay").textContent =
+          "The camera opened, but no picture is coming through. " +
+          "Close any other app using it (Zoom/Teams), check the privacy " +
+          "shutter or Fn camera key, then press Stop camera → Start camera.";
+        $("camStatus").textContent =
+          "No video frames arriving from the camera - see the preview.";
+      }
+    }, 1000);
+  }
+
+  function stopFrameWatch() {
+    if (FRAME_WATCH.timer) {
+      clearInterval(FRAME_WATCH.timer);
+      FRAME_WATCH.timer = 0;
+    }
+    FRAME_WATCH.warned = false;
   }
 
   /* ------------------------------------------- frame capture + recognize - */
