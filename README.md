@@ -18,16 +18,17 @@ when the app starts.
 1. [How it works](#how-it-works)
 2. [Installation](#installation)
 3. [Running the app](#running-the-app)
-4. [Using Feature A – voice/text to signing avatar](#using-feature-a--voicetext-to-signing-avatar)
-5. [Using Feature B – sign to text and speech](#using-feature-b--sign-to-text-and-speech)
-6. [Pretrained model details (honest numbers)](#pretrained-model-details-honest-numbers)
-7. [Measured accuracy (computed by this project)](#measured-accuracy-computed-by-this-project)
-8. [Datasets & sources](#datasets--sources)
-9. [Project structure](#project-structure)
-10. [API reference](#api-reference)
-11. [Tests](#tests)
-12. [Limitations (please read)](#limitations-please-read)
-13. [Troubleshooting](#troubleshooting)
+4. [Keeping the project updated — Update Center](#keeping-the-project-updated--update-center)
+5. [Using Feature A – voice/text to signing avatar](#using-feature-a--voicetext-to-signing-avatar)
+6. [Using Feature B – sign to text and speech](#using-feature-b--sign-to-text-and-speech)
+7. [Pretrained model details (honest numbers)](#pretrained-model-details-honest-numbers)
+8. [Measured accuracy (computed by this project)](#measured-accuracy-computed-by-this-project)
+9. [Datasets & sources](#datasets--sources)
+10. [Project structure](#project-structure)
+11. [API reference](#api-reference)
+12. [Tests](#tests)
+13. [Limitations (please read)](#limitations-please-read)
+14. [Troubleshooting](#troubleshooting)
 
 ---
 
@@ -91,9 +92,41 @@ python run.py
 
 Then open **http://127.0.0.1:8000** in Chrome or Edge.
 
+The dashboard has four tabs in a modern dark-glass UI:
+
+| Tab | What it does |
+|---|---|
+| 🗣️ **Voice / Text → Sign** | type or speak English → ASL gloss → animated 3D avatar |
+| 📷 **Sign → Text & Voice** | webcam → live letter/gesture readout → WLASL prediction → speech |
+| 📚 **Vocabulary & Model Info** | every sign the avatar can perform + honest model/dataset numbers |
+| ⚙ **Update & Health** | project status, `git pull`, one-click retraining (see below) |
+
 On start-up the status pill in the header shows the model downloading/loading
 (`⏳ …` → `✅ Model ready: WLASL-100 (fast, recommended)`). Wait for the ✅
 before using Feature B. API documentation is at http://127.0.0.1:8000/docs.
+
+---
+
+## Keeping the project updated — Update Center
+
+The **⚙ Update & Health** tab makes the project self-maintaining:
+
+* **Status cards** — current git commit, letter-model top-1 accuracy,
+  training-sample count and how many datasets are on disk, plus a one-line
+  health check (datasets + model + Python packages).
+* **⬇ Pull latest code** — runs `git fetch` + `git pull --ff-only origin main`
+  on the project and tells you the new commit. Local edits that would
+  conflict are reported instead of being silently overwritten.
+* **🧠 Retrain letter model** — re-runs the full 3-source pipeline
+  (`python -m tools.build_static_alphabet --skip-refs`) as a background job
+  with a **live progress bar and log**. Because landmark extraction is cached
+  (`datasets/static_cache/*.npz`), a retrain takes **~1 minute**. The current
+  model is backed up first and is **automatically restored if the new model
+  scores worse**, and the running server **hot-reloads** the result — no
+  restart needed.
+
+Both actions are plain HTTP endpoints (`POST /api/update/run`), so you can
+also drive them from a script or CI. Only one job runs at a time.
 
 ---
 
@@ -276,26 +309,36 @@ default in the UI.
 
 The full-sign VideoMAE model takes 11–33 s per prediction on CPU, so it can
 never drive a *live* readout. Phase 3 therefore trains the project's **own**
-classifier (`python -m tools.build_static_alphabet`) on a public dataset and
-serves it from `POST /api/recognize_static` (**< 1 ms** on CPU):
+classifier (`python -m tools.build_static_alphabet`) on **three pooled public
+datasets** and serves it from `POST /api/recognize_static` (**< 1 ms** on CPU):
 
-* **Dataset** — `Marxulia/asl_sign_languages_alphabets_v03` (Hugging Face,
-  ungated): ASL alphabet **A–Z, 10,873 images, 74 MB**, downloaded on demand.
-* **Method** — MediaPipe extracts 21 hand landmarks per image → a shared
+* **Datasets** (all Hugging Face, auto-downloaded, all A–Z labels):
+
+  | source | what it is | license | test top-1 |
+  |---|---|---|---|
+  | `Marxulia/asl_sign_languages_alphabets_v03` | 10,873 alphabet images → MediaPipe | card lists no license (non-commercial educational use) | 93.63 % |
+  | `sid220/asl-now-fingerspelling` | **real-webcam** fingerspelling: 2,122 JSON files that *already are* 21 MediaPipe landmarks | **MIT** | **96.03 %** |
+  | `EitanG98/asl_letters` | Roboflow alphabet photos (672 usable) → MediaPipe | **Unlicense** | 87.30 % (small n) |
+
+* **Method** — MediaPipe extracts 21 hand landmarks per image (the ASLNow!
+  source ships landmarks directly, so it needs no extraction) → a shared
   normalization (wrist origin, unit scale, canonical rotation — the *same*
   function runs at train time and at serve time, so the two can never drift)
-  → stratified 80/20 split (seed 42) → ×5 geometric augmentation on the
-  train side only (34,510 samples) → `MLPClassifier(128, 64)`,
-  up to 150 iterations with early stopping.
+  → stratified 80/20 split (seed 42) → ×5 geometric augmentation **with
+  mirror-flip** on the train side only (no ASL letter is the mirror of a
+  different letter, so labels stay valid) → `MLPClassifier(128, 64)`,
+  up to 150 iterations with early stopping. Landmark extraction is
+  **cached** in `datasets/static_cache/*.npz`, so a full retrain takes
+  **~1 minute** (the Update Center below uses exactly this).
 * **Result** (honest held-out numbers, `datasets/static_alphabet_eval.json`):
 
 | Metric | Score |
 |---|---|
-| hands extracted / skipped (no hand in image) | 8,628 / 2,245 |
-| held-out test samples | 1,726 |
-| **top-1** | **94.15 %** |
-| **top-3** | **98.38 %** |
-| hardest letters (recall) | X 81.3 %, P 86.2 %, M 87.1 % |
+| pooled samples (3 sources) / skipped (no hand) | 11,422 / 2,293 |
+| held-out test samples | 2,282 |
+| **top-1** | **93.73 %** |
+| **top-3** | **98.90 %** |
+| hardest letters (recall) | Z 83.0 %, Q 86.7 %, G 87.8 % |
 
 **In the app:** while your hand is tracked, the letter you are forming shows
 live next to the gesture readout (green = confident, amber `?` = below the
@@ -307,12 +350,13 @@ flicker never wipes it). The 26
 letter reference photos (`frontend/img/reference/letters/`) merged into the
 manifest so you can copy each fingerspelled pose.
 
-**Honest caveats:** the dataset card lists **no license** — used here for
+**Honest caveats:** the Marxulia card lists **no license** — used here for
 non-commercial educational evaluation only (see *License notes*); frames come
 from videos, so near-duplicate frames may leak across the split and inflate
 the number relative to a real webcam; expect somewhat lower accuracy on your
-own camera. The full-sign WLASL numbers above remain the primary accuracy
-claim for sign→text.
+own camera (the ASLNow! source is real webcam footage and is the best
+performer at 96.03 %, which is encouraging). The full-sign WLASL numbers
+above remain the primary accuracy claim for sign→text.
 
 ---
 
@@ -398,11 +442,14 @@ it does not claim accuracy it has not computed.
   ASL gloss structure and an explanation of the rules used.
 * **Sign references** – ASL University / Lifeprint <https://www.lifeprint.com/asl101/>
   and Gallaudet University <https://www.gallaudet.edu/>.
-* **Static alphabet training set (Phase 3)** –
-  `Marxulia/asl_sign_languages_alphabets_v03` on Hugging Face: A–Z, 10,873
-  images, 74 MB parquet, ungated. Auto-downloaded by
-  `python -m tools.build_static_alphabet` into `datasets/asl_alphabet/`
-  (git-ignored). The card lists no license → non-commercial educational use.
+* **Static alphabet training set (Phase 3, three pooled sources)** –
+  all on Hugging Face, all auto-downloaded by
+  `python -m tools.build_static_alphabet` (git-ignored):
+  `Marxulia/asl_sign_languages_alphabets_v03` (A–Z, 10,873 images, 74 MB
+  parquet, ungated — card lists no license → non-commercial educational use),
+  `sid220/asl-now-fingerspelling` (**MIT** — real-webcam fingerspelling,
+  2,122 JSON files of raw 21-landmark data) and `EitanG98/asl_letters`
+  (**Unlicense** — Roboflow alphabet photos).
 * **Speech input/output** – the browser's built-in Web Speech API (Chrome/Edge).
 
 ---
@@ -427,12 +474,17 @@ two_way_asl/
 │   ├── vocabulary.json        # generated category index of every sign
 │   ├── wordlist.txt           # English word list   (even ASLG-PC12 rows)
 │   └── lexicon.json           # corpus-trained word → gloss (even rows)
-├── datasets/                  # downloaded evaluation data
+├── datasets/                  # downloaded evaluation data (git-ignored)
 │   ├── aslg_pc12.parquet      # 87,710 English/ASL-gloss pairs  (direction A)
 │   ├── wlasl_samples.json     # WLASL clip index                (direction B)
 │   ├── WLASL_v0.3.json        # upstream release: real train/val/test split
 │   ├── wlasl_official_split.json  # split x mirror join (built by tools/)
-│   └── wlasl/                 # cached .mp4 clips
+│   ├── wlasl/                 # cached .mp4 clips
+│   ├── asl_alphabet/          # Marxulia A–Z images (letter model)
+│   ├── asl_now_fingerspelling/ # ASLNow! real-webcam landmarks (MIT)
+│   ├── asl_letters/           # Roboflow A–Z photos (Unlicense)
+│   ├── static_cache/          # cached landmark .npz -> ~1 min retrains
+│   └── static_alphabet_eval.json # letter-model metrics (top-1/top-3/per-source)
 ├── tools/
 │   ├── build_wordlist.py      # even ASLG rows → data/wordlist.txt
 │   ├── build_lexicon.py       # even ASLG rows → data/lexicon.json
@@ -479,6 +531,9 @@ Base URL: `http://127.0.0.1:8000`
 | GET | `/api/sentences` | – | the sentence phrasebook |
 | GET | `/api/signs` | – | the full animation library |
 | GET | `/api/vocabulary` | – | all signs grouped into categories |
+| GET | `/api/update/status` | – | git commit/dirty, dataset presence, letter-model metrics, package health |
+| GET | `/api/update/log` | – | live state, progress % and log lines of the running update job |
+| POST | `/api/update/run` | `{"action": "pull"}` or `{"action": "retrain"}` | starts a background `git pull` or letter-model retrain (409 if one is already running) |
 
 Error responses always carry a human-readable `detail` message
 (e.g. *"No video frames were received from the browser."*).
@@ -525,10 +580,13 @@ python -m tools.make_colab_notebook
 python -m tools.check_notebook
 ```
 
-Current results on the development machine: smoke test ✅, **19/19 API checks ✅**
-(including a real prediction ≈8.4 s warm on CPU), and the UI verified in
-Chromium (translation, rules, steps, model dashboard, vocabulary, prediction
-panel, history table).
+Current results on the development machine: smoke test ✅, **24/24 API checks
+✅** (including a real prediction ≈12 s warm on CPU and a live letter
+prediction from the 3-source model), and the UI verified in Chromium with
+**zero console errors** (translation → avatar playback, camera hand-tracking
+pipeline via injected landmarks, live letter readout, fingerspelling
+assembly, prediction panel, history table, and the Update Center's
+status/pull/retrain flow end-to-end).
 
 Measured accuracy is reported in [Pretrained model details (honest
 numbers)](#pretrained-model-details-honest-numbers) and

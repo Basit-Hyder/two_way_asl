@@ -15,6 +15,19 @@ datasets/aslg_pc12.parquet
 # 74 MB parquet - downloaded by tools/build_static_alphabet.py (Phase 3)
 datasets/asl_alphabet/
 
+# ~2,100 real-webcam landmark JSONs (MIT) - sid220/asl-now-fingerspelling
+datasets/asl_now_fingerspelling/
+
+# Roboflow A-Z photos - EitanG98/asl_letters (Unlicense)
+datasets/asl_letters/
+
+# cached landmark features - rebuilt by tools/build_static_alphabet.py
+# (kept locally so Update-Center retrains take ~1 minute, never committed)
+datasets/static_cache/
+
+# auto-backup made by the Update Center before each retrain
+datasets/static_alphabet_pre_update.json
+
 # NOTE: the three small index files in datasets/ ARE committed on purpose,
 # because nothing can rebuild them:
 #   wlasl_samples.json         (HF mirror clip index + glosses + bboxes)

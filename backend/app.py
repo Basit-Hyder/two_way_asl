@@ -16,7 +16,13 @@ from __future__ import annotations
 
 import base64
 import json
+import re
+import shutil
+import subprocess
+import sys
 import threading
+import time
+from importlib import metadata as importlib_metadata
 from typing import List, Optional
 
 import numpy as np
@@ -329,6 +335,311 @@ def api_signs() -> dict:
         return load_signs()
     except FileNotFoundError as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+
+# --------------------------------------------------------------------------- #
+# Update Center:  status  /  log  /  run  (pull code, retrain letter model)
+# --------------------------------------------------------------------------- #
+UPDATE_JOB: dict = {
+    "state": "idle",          # idle | running | done | error
+    "action": None,           # pull | retrain
+    "progress": 0,            # 0..100
+    "log": [],                # [{"t": "...", "msg": "...", "level": "info|ok|err"}]
+    "started": None,
+    "finished": None,
+}
+_UPDATE_LOCK = threading.Lock()
+_LOG_LIMIT = 600
+
+# Packages the app needs; checked in one pass by the health report.
+_REQUIRED_DIST = [
+    ("fastapi", "FastAPI"), ("uvicorn", "uvicorn"), ("numpy", "NumPy"),
+    ("opencv-python", "OpenCV"), ("mediapipe", "MediaPipe"),
+    ("scikit-learn", "scikit-learn"), ("joblib", "joblib"),
+    ("pandas", "pandas"), ("pyarrow", "pyarrow"), ("torch", "PyTorch"),
+    ("transformers", "transformers"), ("huggingface-hub", "huggingface_hub"),
+]
+
+_DATASETS_DIR = config.PROJECT_ROOT / "datasets"
+_EVAL_PATH = _DATASETS_DIR / "static_alphabet_eval.json"
+_STATIC_MODEL = config.MODELS_DIR / "static_sign" / "model.pkl"
+_STATIC_BACKUP_PRE = config.MODELS_DIR / "static_sign" / "model_pre_update.pkl"
+_EVAL_BACKUP_PRE = _DATASETS_DIR / "static_alphabet_pre_update.json"
+
+
+def _ulog(msg: str, level: str = "info") -> None:
+    """Append one line to the update log (thread-safe, capped)."""
+    with _UPDATE_LOCK:
+        UPDATE_JOB["log"].append(
+            {"t": time.strftime("%H:%M:%S"), "msg": str(msg)[:4000], "level": level})
+        if len(UPDATE_JOB["log"]) > _LOG_LIMIT:
+            del UPDATE_JOB["log"][: len(UPDATE_JOB["log"]) - _LOG_LIMIT]
+
+
+def _git(*args: str, timeout: int = 60):
+    """Run a git command in the project root -> (rc, stdout, stderr)."""
+    try:
+        r = subprocess.run(["git", *args], cwd=config.PROJECT_ROOT,
+                           capture_output=True, text=True,
+                           encoding="utf-8", errors="replace", timeout=timeout)
+        return r.returncode, (r.stdout or "").strip(), (r.stderr or "").strip()
+    except FileNotFoundError:
+        return 127, "", "git is not installed / not on PATH"
+    except subprocess.TimeoutExpired:
+        return 124, "", f"git {' '.join(args)} timed out"
+
+
+def _dir_size_mb(path) -> float:
+    if path.is_file():
+        return round(path.stat().st_size / 1e6, 1)
+    if path.is_dir():
+        total = sum(f.stat().st_size for f in path.rglob("*") if f.is_file())
+        return round(total / 1e6, 1)
+    return 0.0
+
+
+def _dataset_status() -> list:
+    """Presence + size of every dataset the two directions depend on."""
+    pq = _DATASETS_DIR / "asl_alphabet" / "train-00000-of-00001.parquet"
+    aslnow = _DATASETS_DIR / "asl_now_fingerspelling"
+    robo = _DATASETS_DIR / "asl_letters"
+    n_aslnow = len(list(aslnow.glob("*/*.json"))) if aslnow.exists() else 0
+    n_robo = len(list(robo.glob("train_val/*/*.jpg"))) if robo.exists() else 0
+    return [
+        {"key": "marxulia", "label": "Marxulia ASL alphabet (images, HF)",
+         "present": pq.exists(), "files": 1 if pq.exists() else 0,
+         "size_mb": _dir_size_mb(pq)},
+        {"key": "aslnow", "label": "ASLNow! fingerspelling landmarks (MIT)",
+         "present": n_aslnow > 0, "files": n_aslnow,
+         "size_mb": _dir_size_mb(aslnow)},
+        {"key": "robo", "label": "Roboflow ASL letters (images, HF)",
+         "present": n_robo > 0, "files": n_robo,
+         "size_mb": _dir_size_mb(robo)},
+        {"key": "wlasl", "label": "WLASL split + clips (sign → text)",
+         "present": (_DATASETS_DIR / "wlasl_official_split.json").exists(),
+         "files": 1 if (_DATASETS_DIR / "wlasl_official_split.json").exists() else 0,
+         "size_mb": _dir_size_mb(_DATASETS_DIR / "wlasl_samples.json")},
+        {"key": "aslg", "label": "ASLG-PC12 corpus (grammar)",
+         "present": (_DATASETS_DIR / "aslg_pc12.parquet").exists(),
+         "files": 1 if (_DATASETS_DIR / "aslg_pc12.parquet").exists() else 0,
+         "size_mb": _dir_size_mb(_DATASETS_DIR / "aslg_pc12.parquet")},
+    ]
+
+
+def _model_status() -> dict:
+    """Metrics of the trained A-Z letter model (from the eval JSON)."""
+    out = {"trained": _STATIC_MODEL.exists(),
+           "size_mb": _dir_size_mb(_STATIC_MODEL)}
+    if _EVAL_PATH.exists():
+        try:
+            ev = json.loads(_EVAL_PATH.read_text(encoding="utf-8"))
+            out.update({
+                "top1": ev.get("top1_pct"), "top3": ev.get("top3_pct"),
+                "n_train": ev.get("n_train"), "n_test": ev.get("n_test"),
+                "n_samples": ev.get("n_with_hand"),
+                "sources": ev.get("sources", []),
+                "per_source": ev.get("per_source_test", {}),
+                "weakest": sorted(
+                    (v * 100, k) for k, v in
+                    ev.get("per_class_recall", {}).items())[:3],
+            })
+        except (OSError, ValueError):
+            out["error"] = "datasets/static_alphabet_eval.json is unreadable"
+    meta = config.MODELS_DIR / "static_sign" / "meta.json"
+    if meta.exists():
+        try:
+            m = json.loads(meta.read_text(encoding="utf-8"))
+            out["trained_at"] = m.get("trained_at")
+        except (OSError, ValueError):
+            pass
+    return out
+
+
+def _deps_status() -> list:
+    out = []
+    for dist, label in _REQUIRED_DIST:
+        try:
+            out.append({"name": label, "ok": True,
+                        "version": importlib_metadata.version(dist)})
+        except importlib_metadata.PackageNotFoundError:
+            out.append({"name": label, "ok": False, "version": None})
+    return out
+
+
+@app.get("/api/update/status")
+def update_status() -> dict:
+    """Everything the Update Center tab shows, in one call."""
+    rc, sha, _ = _git("rev-parse", "--short", "HEAD")
+    commit = sha if rc == 0 else None
+    _, msg, _ = _git("log", "-1", "--pretty=%s") if commit else (1, "", "")
+    _, date, _ = _git("log", "-1", "--pretty=%ci") if commit else (1, "", "")
+    _, branch, _ = _git("rev-parse", "--abbrev-ref", "HEAD")
+    _, remote, _ = _git("remote", "get-url", "origin")
+    _, dirty_out, _ = _git("status", "--porcelain")
+
+    datasets = _dataset_status()
+    model = _model_status()
+    deps = _deps_status()
+
+    issues = []
+    missing = [d["label"] for d in datasets if not d["present"]]
+    if missing:
+        issues.append("Missing datasets: " + ", ".join(missing))
+    if not model.get("trained"):
+        issues.append("Letter model not trained yet")
+    bad_deps = [d["name"] for d in deps if not d["ok"]]
+    if bad_deps:
+        issues.append("Missing packages: " + ", ".join(bad_deps))
+    if not commit:
+        issues.append("Not a git checkout (cannot pull updates)")
+
+    with _UPDATE_LOCK:
+        job = {"state": UPDATE_JOB["state"], "action": UPDATE_JOB["action"],
+               "progress": UPDATE_JOB["progress"]}
+
+    return {
+        "git": {"commit": commit, "message": msg, "date": date,
+                "branch": branch, "remote": remote, "dirty": bool(dirty_out)},
+        "datasets": datasets,
+        "model": model,
+        "deps": deps,
+        "issues": issues,
+        "healthy": not issues,
+        "job": job,
+    }
+
+
+@app.get("/api/update/log")
+def update_log() -> dict:
+    """Poll target while a pull/retrain job is running."""
+    with _UPDATE_LOCK:
+        return {"state": UPDATE_JOB["state"], "action": UPDATE_JOB["action"],
+                "progress": UPDATE_JOB["progress"], "log": list(UPDATE_JOB["log"])}
+
+
+class UpdateRequest(BaseModel):
+    action: str = Field(..., description="'pull' or 'retrain'")
+
+
+def _read_top1() -> Optional[float]:
+    try:
+        return float(json.loads(_EVAL_PATH.read_text(encoding="utf-8"))["top1_pct"])
+    except (OSError, KeyError, ValueError, TypeError):
+        return None
+
+
+def _pull_worker() -> None:
+    try:
+        _ulog("Fetching latest commits from GitHub …")
+        rc, out, err = _git("fetch", "origin", "main")
+        if rc != 0:
+            raise RuntimeError(err or out or "git fetch failed")
+        _ulog("Pulling (fast-forward only) …")
+        rc, out, err = _git("pull", "--ff-only", "origin", "main")
+        if rc != 0:
+            raise RuntimeError(
+                (err or out or "git pull failed") +
+                "  →  local edits conflict; commit or stash them first.")
+        _ulog(out or "Already up to date.", "ok")
+        _, sha, _ = _git("rev-parse", "--short", "HEAD")
+        _ulog(f"Now at commit {sha}. Refresh the page to see new UI/code.", "ok")
+        UPDATE_JOB["progress"] = 100
+        UPDATE_JOB["state"] = "done"
+    except Exception as exc:                       # noqa: BLE001
+        UPDATE_JOB["state"] = "error"
+        _ulog(f"Pull failed: {exc}", "err")
+    finally:
+        UPDATE_JOB["finished"] = time.strftime("%Y-%m-%d %H:%M:%S")
+
+
+def _retrain_worker() -> None:
+    """Re-run the 3-source letter pipeline; roll back if accuracy drops."""
+    old_top1 = _read_top1()
+    try:
+        if _STATIC_MODEL.exists():
+            shutil.copy2(_STATIC_MODEL, _STATIC_BACKUP_PRE)
+        if _EVAL_PATH.exists():
+            shutil.copy2(_EVAL_PATH, _EVAL_BACKUP_PRE)
+        if old_top1 is not None:
+            _ulog(f"Previous model: top-1 {old_top1}%. Retraining …")
+        else:
+            _ulog("Retraining letter model …")
+
+        proc = subprocess.Popen(
+            [sys.executable, "-u", "-m", "tools.build_static_alphabet",
+             "--skip-refs"],
+            cwd=config.PROJECT_ROOT, stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT, text=True,
+            encoding="utf-8", errors="replace")
+        stage = 0
+        for raw in proc.stdout:
+            line = raw.rstrip()
+            if not line:
+                continue
+            if "from cache" in line or ": ok," in line:
+                stage = min(stage + 15, 55)
+                UPDATE_JOB["progress"] = stage
+            elif line.startswith("pooled:"):
+                UPDATE_JOB["progress"] = 60
+            else:
+                m = re.match(r"Iteration (\d+),", line)
+                if m:
+                    pct = 60 + min(30.0, int(m.group(1)) / 150.0 * 30.0)
+                    UPDATE_JOB["progress"] = max(UPDATE_JOB["progress"], pct)
+                elif "TEST accuracy" in line:
+                    UPDATE_JOB["progress"] = 92
+                elif line.startswith("saved:"):
+                    UPDATE_JOB["progress"] = 99
+            # mediapipe/absl noise is not useful in the UI log
+            if not (line.startswith("W0000") or line.startswith("WARNING:")
+                    or line.startswith("INFO:")):
+                _ulog(line)
+        rc = proc.wait()
+        if rc != 0:
+            raise RuntimeError(f"trainer exited with code {rc}")
+
+        new_top1 = _read_top1()
+        if old_top1 is not None and new_top1 is not None and new_top1 < old_top1:
+            shutil.copy2(_STATIC_BACKUP_PRE, _STATIC_MODEL)
+            shutil.copy2(_EVAL_BACKUP_PRE, _EVAL_PATH)
+            _ulog(f"New model {new_top1}% < previous {old_top1}% → "
+                  "rolled back to the previous model.", "err")
+        else:
+            _ulog(f"New model kept: top-1 {new_top1}% "
+                  f"(previous {old_top1}%)", "ok")
+        try:
+            STATIC_SIGN.reload()                   # serve the new model now
+            _ulog("Letter model hot-reloaded — no server restart needed.", "ok")
+        except Exception as exc:                   # noqa: BLE001
+            _ulog(f"Reload note: {exc} (restart the server to pick it up)",
+                  "err")
+        UPDATE_JOB["progress"] = 100
+        UPDATE_JOB["state"] = "done"
+    except Exception as exc:                       # noqa: BLE001
+        UPDATE_JOB["state"] = "error"
+        _ulog(f"Retrain failed: {exc}", "err")
+    finally:
+        UPDATE_JOB["finished"] = time.strftime("%Y-%m-%d %H:%M:%S")
+
+
+@app.post("/api/update/run")
+def update_run(req: UpdateRequest) -> dict:
+    """Start a background 'pull' or 'retrain' job (one at a time)."""
+    action = req.action.strip().lower()
+    if action not in ("pull", "retrain"):
+        raise HTTPException(status_code=400,
+                            detail="action must be 'pull' or 'retrain'.")
+    with _UPDATE_LOCK:
+        if UPDATE_JOB["state"] == "running":
+            raise HTTPException(status_code=409,
+                                detail="An update is already running.")
+        UPDATE_JOB.update(state="running", action=action, progress=0,
+                          log=[], started=time.strftime("%Y-%m-%d %H:%M:%S"),
+                          finished=None)
+    _ulog(f"— {action} started —")
+    worker = _pull_worker if action == "pull" else _retrain_worker
+    threading.Thread(target=worker, daemon=True).start()
+    return {"accepted": True, "action": action}
 
 
 # --------------------------------------------------------------------------- #

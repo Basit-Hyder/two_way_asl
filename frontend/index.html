@@ -29,6 +29,7 @@
     <button class="tab active" data-tab="tabA" role="tab">🗣️ Voice / Text → Sign</button>
     <button class="tab" data-tab="tabB" role="tab">📷 Sign → Text &amp; Voice</button>
     <button class="tab" data-tab="tabC" role="tab">📚 Vocabulary &amp; Model Info</button>
+    <button class="tab" data-tab="tabD" role="tab">⚙ Update &amp; Health</button>
   </nav>
 
   <main>
@@ -299,6 +300,63 @@
       <div class="card">
         <h2>Datasets &amp; sources</h2>
         <div id="datasetInfo" class="muted">Loading…</div>
+      </div>
+    </section>
+
+    <!-- ================= UPDATE CENTER & HEALTH ================= -->
+    <section id="tabD" class="tab-panel">
+      <div class="grid grid-b">
+
+        <div class="card">
+          <h2>Project status</h2>
+          <div class="update-grid">
+            <div class="update-stat">
+              <span id="updCommit" class="num">…</span>
+              <span class="lbl">Git commit</span>
+            </div>
+            <div class="update-stat">
+              <span id="updAcc" class="num">…</span>
+              <span class="lbl">Letter model top-1</span>
+            </div>
+            <div class="update-stat">
+              <span id="updSamples" class="num">…</span>
+              <span class="lbl">Training samples</span>
+            </div>
+            <div class="update-stat">
+              <span id="updDatasets" class="num">…</span>
+              <span class="lbl">Datasets on disk</span>
+            </div>
+          </div>
+
+          <div id="updHealth" class="muted small" style="margin-top:12px">Checking project health…</div>
+
+          <div class="update-actions">
+            <button id="updRefresh" class="ghost">🔄 Refresh status</button>
+            <button id="updPull" class="primary">⬇ Pull latest code</button>
+            <button id="updRetrain" class="accent">🧠 Retrain letter model</button>
+          </div>
+
+          <div id="updProgress" class="progress update-progress" hidden>
+            <div id="updProgressFill" class="progress-fill"></div>
+          </div>
+          <div id="updProgressLabel" class="muted small" hidden></div>
+        </div>
+
+        <div class="card">
+          <h2>Update log</h2>
+          <div id="updLog" class="update-log">Idle. <span class="info">Pull latest code</span> runs <code>git pull</code> for new features.
+<span class="info">Retrain letter model</span> rebuilds the A–Z classifier from the datasets already on disk (cached landmarks, ~1–2 min).</div>
+        </div>
+
+      </div>
+
+      <div class="card">
+        <h2>What each update does</h2>
+        <ul class="rules">
+          <li><strong>Pull latest code</strong> — fetches the newest commits from GitHub (frontend, backend, models metadata). Datasets and trained weights are never deleted.</li>
+          <li><strong>Retrain letter model</strong> — re-runs the 3-source pipeline (Marxulia + ASLNow! + Roboflow images → MediaPipe landmarks → MLP) with mirror-flip augmentation, reports per-source accuracy, and keeps the previous model if the new one scores worse.</li>
+          <li><strong>Health check</strong> — verifies the backend API, datasets, trained model and required Python packages in one pass.</li>
+        </ul>
       </div>
     </section>
 

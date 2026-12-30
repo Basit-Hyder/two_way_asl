@@ -77,6 +77,16 @@ class StaticSignClassifier:
         with self._lock:
             return self._load()
 
+    def reload(self) -> dict:
+        """Drop the cached payload and re-read model.pkl from disk.
+
+        Used by the Update Center after a retrain so the running server
+        serves the NEW model without a restart.
+        """
+        with self._lock:
+            self._payload = None
+            return self._load()
+
     def meta(self) -> dict:
         with self._lock:
             return dict(self._load().get("meta", {}))

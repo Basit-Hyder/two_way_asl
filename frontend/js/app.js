@@ -69,6 +69,7 @@
       if (btn.dataset.tab === "tabA" && state.avatar) {
         setTimeout(() => { try { state.avatar.resize(); } catch (e) {} }, 50);
       }
+      if (btn.dataset.tab === "tabD") loadUpdateStatus();
     });
   });
 
@@ -724,7 +725,7 @@
       if ($("autoFrame").checked) {
         let cx = 0, cy = 0, n = 0;
         lm.forEach((h) => h.forEach((p) => { cx += p.x; cy += p.y; n++; }));
-        if (n) {
+        if (n && Number.isFinite(cx) && Number.isFinite(cy)) {
           const tx = Math.max(0.30, Math.min(0.70, cx / n));
           const ty = Math.max(0.35, Math.min(0.65, cy / n));
           if (!handState.target) handState.target = { x: crop.x, y: crop.y };
@@ -1619,11 +1620,142 @@
     }
   }
 
+  /* ============================================ UPDATE CENTER (tab D) === */
+  const upd = { timer: null, running: false };
+
+  function updSet(id, text) {
+    const node = $(id);
+    if (node) node.textContent = text;
+  }
+
+  function setUpdButtons(busy) {
+    ["updRefresh", "updPull", "updRetrain"].forEach((id) => {
+      const b = $(id);
+      if (b) b.disabled = busy;
+    });
+  }
+
+  function renderUpdateLog(log) {
+    const box = $("updLog");
+    if (!box) return;
+    box.innerHTML = "";
+    log.forEach((entry) => {
+      const cls = entry.level === "ok" ? "ok" : entry.level === "err" ? "err" : "";
+      const line = el("div", cls);
+      line.textContent = (entry.t ? entry.t + "  " : "") + entry.msg;
+      box.appendChild(line);
+    });
+    box.scrollTop = box.scrollHeight;
+  }
+
+  async function loadUpdateStatus() {
+    try {
+      const st = await api("/api/update/status");
+      const g = st.git || {};
+      updSet("updCommit", g.commit || "n/a");
+      const cnode = $("updCommit");
+      if (cnode) {
+        cnode.title = (g.branch || "") + " — " + (g.message || "") +
+          (g.dirty ? "  (uncommitted changes)" : "");
+      }
+      const m = st.model || {};
+      updSet("updAcc", m.top1 != null ? m.top1 + "%" : "—");
+      updSet("updSamples",
+             m.n_samples != null ? Number(m.n_samples).toLocaleString() : "—");
+      const ds = st.datasets || [];
+      updSet("updDatasets", ds.filter((d) => d.present).length + "/" + ds.length);
+
+      const health = $("updHealth");
+      if (health) {
+        if (st.healthy) {
+          health.textContent = "✅ All systems OK — datasets on disk, letter model " +
+            "trained (" + (m.top1 != null ? m.top1 + "% top-1" : "metrics n/a") +
+            "), " + st.deps.filter((d) => d.ok).length + "/" + st.deps.length +
+            " packages" + (g.dirty ? ", ⚠ local uncommitted changes" : "") + ".";
+        } else {
+          health.textContent = "⚠ " + (st.issues || []).join(" • ");
+        }
+      }
+
+      if (st.job && st.job.state === "running") startUpdatePolling();
+      else if (st.job && st.job.state !== "idle" && !upd.timer) {
+        // a job finished earlier (e.g. before this tab was opened) - show it
+        api("/api/update/log").then(renderUpdateLog).catch(() => {});
+      }
+    } catch (err) {
+      updSet("updHealth", "Could not reach the update API: " + err.message);
+    }
+  }
+
+  function startUpdatePolling() {
+    upd.running = true;
+    setUpdButtons(true);
+    const prog = $("updProgress");
+    const lbl = $("updProgressLabel");
+    if (prog) prog.hidden = false;
+    if (lbl) lbl.hidden = false;
+    if (upd.timer) return;
+    upd.timer = setInterval(pollUpdateLog, 1200);
+    pollUpdateLog();
+  }
+
+  async function pollUpdateLog() {
+    let data;
+    try {
+      data = await api("/api/update/log");
+    } catch (err) {
+      return;                       // transient - next tick retries
+    }
+    renderUpdateLog(data.log || []);
+    const pct = Math.max(0, Math.min(100, data.progress || 0));
+    const fill = $("updProgressFill");
+    if (fill) fill.style.width = pct + "%";
+    const lbl = $("updProgressLabel");
+    if (lbl) {
+      lbl.textContent = (data.action === "retrain" ? "Retraining" : "Pulling") +
+        "… " + pct + "%";
+    }
+    if (data.state !== "running") {
+      clearInterval(upd.timer);
+      upd.timer = null;
+      upd.running = false;
+      setUpdButtons(false);
+      if (lbl) {
+        lbl.textContent = data.state === "done"
+          ? "✅ Update finished (" + pct + "%)."
+          : "❌ Update failed — see the log for details.";
+      }
+      loadUpdateStatus();
+    }
+  }
+
+  async function startUpdate(action) {
+    const ask = action === "pull"
+      ? "Pull the latest code from GitHub now?"
+      : "Retrain the letter model now? (~1–2 min, uses the cached datasets)";
+    if (!window.confirm(ask)) return;
+    try {
+      await post("/api/update/run", { action });
+    } catch (err) {
+      renderUpdateLog([{ t: "", msg: err.message, level: "err" }]);
+      return;
+    }
+    startUpdatePolling();
+  }
+
+  const updRefreshBtn = $("updRefresh");
+  if (updRefreshBtn) updRefreshBtn.addEventListener("click", loadUpdateStatus);
+  const updPullBtn = $("updPull");
+  if (updPullBtn) updPullBtn.addEventListener("click", () => startUpdate("pull"));
+  const updRetrainBtn = $("updRetrain");
+  if (updRetrainBtn) updRetrainBtn.addEventListener("click", () => startUpdate("retrain"));
+
   /* ================================================================ init = */
   function init() {
     loadStatus();
     loadExamples();
     loadVocabulary();
+    loadUpdateStatus();
     renderHistory();
     fillPracticeSigns();
     fillDemoWords();
