@@ -144,8 +144,13 @@ class SignRecognizer:
             return [(0.0, 1.0)]
         windows = [(0.0, 1.0)]
         span = 0.8
+        if num_crops == 2:
+            # whole clip + one right-aligned 80% window (a left-aligned pair
+            # would give the end of the sign no vote at all).
+            windows.append((1.0 - span, 1.0))
+            return windows
         for i in range(num_crops - 1):
-            start = (1.0 - span) * (i / (num_crops - 2)) if num_crops > 2 else 0.0
+            start = (1.0 - span) * (i / (num_crops - 2))
             windows.append((start, start + span))
         return windows
 

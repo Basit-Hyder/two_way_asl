@@ -79,7 +79,8 @@ DEFAULT_MODEL_KEY = next(k for k, v in MODELS.items() if v["default"])
 # --------------------------------------------------------------------------- #
 # Recognition settings
 # --------------------------------------------------------------------------- #
-DEFAULT_CLIP_SECONDS = 2.5     # length of the video clip sent by the browser
+# NOTE: the browser sends 16 frames spread over 3.2 s (frontend CAPTURE_MS);
+# there is deliberately no server-side clip-length setting anymore.
 MIN_CONFIDENCE_DISPLAY = 0.02  # hide probabilities below 2% from the top-5 list
 
 # Server

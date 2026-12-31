@@ -71,7 +71,7 @@ labels, plus 6 files deleted upstream).
 CELLS.append(cell(PY, """
 # 1) Dependencies
 # ---------------------------------------------------------------
-%pip install -q "transformers>=4.40" "accelerate>=0.29" decord > /tmp/pip.log
+%pip install -q "transformers>=4.40,<5" "accelerate>=0.29" decord > /tmp/pip.log
 print("deps installed")
 """))
 
@@ -349,27 +349,35 @@ class WlaslClip(Dataset):
         return len(self.rows)
 
     def __getitem__(self, i):
-        row = self.rows[i]
-        rng = np.random.default_rng(None) if self.training else None
+        # A dead clip must not crash an epoch: fall back to neighbours, but
+        # only ever walk ONE lap of the split - if nothing decodes, fail with
+        # a clear message instead of recursing to RecursionError.
+        for step in range(len(self.rows)):
+            row = self.rows[(i + step) % len(self.rows)]
+            rng = np.random.default_rng(None) if self.training else None
 
-        frames = read_video(row["url"])
-        if frames is None:
-            # A dead clip must not crash an epoch: fall back to a neighbour.
-            return self[(i + 1) % len(self.rows)]
+            frames = read_video(row["url"])
+            if frames is None:
+                continue
 
-        frames = crop_to_box(frames, row.get("bbox_px"))
-        idx = sample_indices(len(frames), self.cfg.num_frames, rng)
-        if idx is None:
-            return self[(i + 1) % len(self.rows)]
-        clip = frames[idx]
+            frames = crop_to_box(frames, row.get("bbox_px"))
+            idx = sample_indices(len(frames), self.cfg.num_frames, rng)
+            if idx is None:
+                continue
+            clip = frames[idx]
 
-        inputs = processor(videos=[clip], return_tensors="pt")
-        pixel_values = inputs["pixel_values"].squeeze(0)
+            # Positional call: works on transformers 4 (videos=...) and 5
+            # (images=...), where the kwarg was renamed.
+            inputs = processor([clip], return_tensors="pt")
+            pixel_values = inputs["pixel_values"].squeeze(0)
 
-        return {
-            "pixel_values": pixel_values,
-            "labels": torch.tensor(self.label2id[row["gloss"]], dtype=torch.long),
-        }
+            return {
+                "pixel_values": pixel_values,
+                "labels": torch.tensor(self.label2id[row["gloss"]], dtype=torch.long),
+            }
+        raise RuntimeError(
+            f"No decodable video clip found in this split (started at row {i}). "
+            "Check the dataset download / decord installation.")
 
 
 def make_loader(rows, training: bool):

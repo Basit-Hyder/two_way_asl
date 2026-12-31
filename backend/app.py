@@ -41,6 +41,15 @@ from .text_to_sign import translate_text, load_signs, load_sentences
 # App state
 # --------------------------------------------------------------------------- #
 WARMUP = {"state": "idle", "message": "Server just started.", "key": config.DEFAULT_MODEL_KEY}
+# The startup warmup thread and the /api/model/load worker both write this
+# dict; serialize every mutation so a reader can never see e.g. one model's
+# state with another model's message/key.
+_WARMUP_LOCK = threading.Lock()
+
+
+def _warmup_set(**fields) -> None:
+    with _WARMUP_LOCK:
+        WARMUP.update(fields)
 
 
 def _warmup_default_model() -> None:
@@ -50,17 +59,17 @@ def _warmup_default_model() -> None:
     doing it in a thread keeps the server responsive while 345 MB downloads.
     """
     key = config.DEFAULT_MODEL_KEY
-    WARMUP.update(state="loading",
-                  message=f"Downloading/loading {config.MODELS[key]['label']} ...",
-                  key=key)
+    _warmup_set(state="loading",
+                message=f"Downloading/loading {config.MODELS[key]['label']} ...",
+                key=key)
     try:
         model_manager.download_model(key,
-                                     progress_callback=lambda m: WARMUP.update(message=m))
+                                     progress_callback=lambda m: _warmup_set(message=m))
         RECOGNIZER.load(key)
-        WARMUP.update(state="ready",
-                      message=f"{config.MODELS[key]['label']} is loaded and ready.")
+        _warmup_set(state="ready", key=key,
+                    message=f"{config.MODELS[key]['label']} is loaded and ready.")
     except Exception as exc:                       # noqa: BLE001 - surfaced to the UI
-        WARMUP.update(state="error", message=str(exc), key=key)
+        _warmup_set(state="error", message=str(exc), key=key)
 
 
 # --------------------------------------------------------------------------- #
@@ -240,6 +249,14 @@ def api_recognize(req: RecognizeRequest) -> dict:
                    "Check your internet connection and press 'Reload model'.")
 
     frames = [_decode_frame(f) for f in req.frames]
+    # Mixed resolutions (only reachable by non-browser clients) would blow up
+    # np.stack inside the model as a bare ValueError -> surface a clean 400.
+    shapes = {f.shape for f in frames}
+    if len(shapes) > 1:
+        raise HTTPException(
+            status_code=400,
+            detail="All frames must share one resolution, got: " +
+                   ", ".join(f"{s[1]}x{s[0]}" for s in sorted(shapes)))
     try:
         # temporal_crops=3 averages three overlapping windows over the clip
         # (test-time augmentation) - measurably better top-1, ~3x slower.
@@ -270,6 +287,14 @@ def api_recognize_static(req: StaticRecognizeRequest) -> dict:
         raise HTTPException(
             status_code=400,
             detail=f"Expected 21 hand landmarks, got {len(req.landmarks)}.")
+    # FastAPI only guarantees List[List[float]] - a short inner row (e.g. [x])
+    # would crash normalize_landmarks with IndexError -> 500 instead of 400.
+    bad = next((i for i, p in enumerate(req.landmarks)
+                if not isinstance(p, (list, tuple)) or len(p) < 2), None)
+    if bad is not None:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Landmark {bad} must be [x, y] or [x, y, z].")
     try:
         return STATIC_SIGN.predict(req.landmarks)
     except StaticSignError as exc:
@@ -284,20 +309,20 @@ def api_model_load(req: ModelKeyRequest) -> dict:
         raise HTTPException(status_code=400, detail=f"Unknown model '{key}'.")
 
     def _worker() -> None:
-        WARMUP.update(state="loading", key=key,
-                      message=f"Downloading/loading {config.MODELS[key]['label']} ...")
+        _warmup_set(state="loading", key=key,
+                    message=f"Downloading/loading {config.MODELS[key]['label']} ...")
         try:
             model_manager.download_model(
-                key, progress_callback=lambda m: WARMUP.update(message=m))
+                key, progress_callback=lambda m: _warmup_set(message=m))
             RECOGNIZER.load(key)
-            WARMUP.update(state="ready", key=key,
-                          message=f"{config.MODELS[key]['label']} is loaded and ready.")
+            _warmup_set(state="ready", key=key,
+                        message=f"{config.MODELS[key]['label']} is loaded and ready.")
         except Exception as exc:                   # noqa: BLE001
-            WARMUP.update(state="error", key=key, message=str(exc))
+            _warmup_set(state="error", key=key, message=str(exc))
 
     if RECOGNIZER.is_loaded(key):
-        WARMUP.update(state="ready", key=key,
-                      message=f"{config.MODELS[key]['label']} is loaded and ready.")
+        _warmup_set(state="ready", key=key,
+                    message=f"{config.MODELS[key]['label']} is loaded and ready.")
     else:
         threading.Thread(target=_worker, daemon=True).start()
 
@@ -365,6 +390,11 @@ _EVAL_PATH = _DATASETS_DIR / "static_alphabet_eval.json"
 _STATIC_MODEL = config.MODELS_DIR / "static_sign" / "model.pkl"
 _STATIC_BACKUP_PRE = config.MODELS_DIR / "static_sign" / "model_pre_update.pkl"
 _EVAL_BACKUP_PRE = _DATASETS_DIR / "static_alphabet_pre_update.json"
+# meta.json travels with model.pkl (the trainer rewrites it too), and a
+# stalled retrain must never leave the Update Center stuck on "running".
+_STATIC_META = config.MODELS_DIR / "static_sign" / "meta.json"
+_STATIC_META_BACKUP_PRE = config.MODELS_DIR / "static_sign" / "meta_pre_update.json"
+_RETRAIN_TIMEOUT_S = 1800          # hard deadline: 30 minutes
 
 
 def _ulog(msg: str, level: str = "info") -> None:
@@ -445,10 +475,9 @@ def _model_status() -> dict:
             })
         except (OSError, ValueError):
             out["error"] = "datasets/static_alphabet_eval.json is unreadable"
-    meta = config.MODELS_DIR / "static_sign" / "meta.json"
-    if meta.exists():
+    if _STATIC_META.exists():
         try:
-            m = json.loads(meta.read_text(encoding="utf-8"))
+            m = json.loads(_STATIC_META.read_text(encoding="utf-8"))
             out["trained_at"] = m.get("trained_at")
         except (OSError, ValueError):
             pass
@@ -542,7 +571,9 @@ def _pull_worker() -> None:
                 "  →  local edits conflict; commit or stash them first.")
         _ulog(out or "Already up to date.", "ok")
         _, sha, _ = _git("rev-parse", "--short", "HEAD")
-        _ulog(f"Now at commit {sha}. Refresh the page to see new UI/code.", "ok")
+        _ulog(f"Now at commit {sha}. Refresh the page to apply UI changes; "
+              "backend/data changes only take effect after a server restart "
+              "(stop it, then run: python run.py).", "ok")
         UPDATE_JOB["progress"] = 100
         UPDATE_JOB["state"] = "done"
     except Exception as exc:                       # noqa: BLE001
@@ -560,6 +591,8 @@ def _retrain_worker() -> None:
             shutil.copy2(_STATIC_MODEL, _STATIC_BACKUP_PRE)
         if _EVAL_PATH.exists():
             shutil.copy2(_EVAL_PATH, _EVAL_BACKUP_PRE)
+        if _STATIC_META.exists():
+            shutil.copy2(_STATIC_META, _STATIC_META_BACKUP_PRE)
         if old_top1 is not None:
             _ulog(f"Previous model: top-1 {old_top1}%. Retraining …")
         else:
@@ -571,6 +604,18 @@ def _retrain_worker() -> None:
             cwd=config.PROJECT_ROOT, stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT, text=True,
             encoding="utf-8", errors="replace")
+
+        # Watchdog: a stalled download must not leave this job "running"
+        # forever (the Update buttons stay disabled until it finishes).
+        timed_out = {"hit": False}
+
+        def _kill_stalled() -> None:
+            timed_out["hit"] = True
+            proc.kill()
+
+        killer = threading.Timer(_RETRAIN_TIMEOUT_S, _kill_stalled)
+        killer.start()
+
         stage = 0
         for raw in proc.stdout:
             line = raw.rstrip()
@@ -595,13 +640,24 @@ def _retrain_worker() -> None:
                     or line.startswith("INFO:")):
                 _ulog(line)
         rc = proc.wait()
+        killer.cancel()
+        if timed_out["hit"]:
+            raise RuntimeError(
+                f"trainer produced no output for {_RETRAIN_TIMEOUT_S // 60} "
+                "minutes and was stopped (network stall?). The previous model "
+                "is still in place.")
         if rc != 0:
             raise RuntimeError(f"trainer exited with code {rc}")
 
         new_top1 = _read_top1()
         if old_top1 is not None and new_top1 is not None and new_top1 < old_top1:
-            shutil.copy2(_STATIC_BACKUP_PRE, _STATIC_MODEL)
-            shutil.copy2(_EVAL_BACKUP_PRE, _EVAL_PATH)
+            # Restore every artifact the trainer rewrote; a missing backup
+            # (first-ever training) simply means nothing to roll back to.
+            for src, dst in ((_STATIC_BACKUP_PRE, _STATIC_MODEL),
+                             (_EVAL_BACKUP_PRE, _EVAL_PATH),
+                             (_STATIC_META_BACKUP_PRE, _STATIC_META)):
+                if src.exists():
+                    shutil.copy2(src, dst)
             _ulog(f"New model {new_top1}% < previous {old_top1}% → "
                   "rolled back to the previous model.", "err")
         else:

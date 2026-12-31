@@ -141,7 +141,10 @@ def main() -> int:
 
     manifest: dict[str, dict] = {}
     manifest_path = OUT_DIR / "manifest.json"
-    if manifest_path.exists() and not args.force:
+    # ALWAYS start from the existing manifest: --force re-renders the WLASL
+    # images, but the A-Z letter entries (written into this same file by
+    # build_static_alphabet) must survive the rebuild.
+    if manifest_path.exists():
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
 
     done = skipped = failed = 0

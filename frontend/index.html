@@ -4,7 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Two-Way ASL Recognition &amp; Translation System</title>
-  <link rel="stylesheet" href="css/style.css" />
+  <!-- ?v= busts the browser HTTP cache so an updated UI always loads on refresh -->
+  <link rel="stylesheet" href="css/style.css?v=20261231" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🤟</text></svg>" />
 </head>
 <body>
@@ -52,7 +53,7 @@
             </div>
           </div>
 
-          <textarea id="sentenceInput" rows="3"
+          <textarea id="sentenceInput" rows="3" maxlength="600"
             placeholder='Type a sentence, e.g. "Hello, how are you?"'></textarea>
 
           <div class="btn-row">
@@ -245,6 +246,27 @@
 
           <div id="predMeta" class="muted small"></div>
 
+          <!-- The exact frames that were sent to the model: makes black,
+               frozen or badly cropped camera input visible immediately. -->
+          <div id="predFrames" class="pred-frames" hidden>
+            <div class="field-label">What the model saw</div>
+            <div class="pred-frames-row">
+              <figure>
+                <img id="pfStart" alt="First captured frame" hidden>
+                <figcaption>start</figcaption>
+              </figure>
+              <figure>
+                <img id="pfMid" alt="Middle captured frame" hidden>
+                <figcaption>middle</figcaption>
+              </figure>
+              <figure>
+                <img id="pfEnd" alt="Last captured frame" hidden>
+                <figcaption>end</figcaption>
+              </figure>
+            </div>
+            <div id="predFramesNote" class="muted small" hidden></div>
+          </div>
+
           <label class="crop-row check speak-check">
             <input type="checkbox" id="autoSpeak" checked>
             <span>Speak every result automatically</span>
@@ -376,10 +398,10 @@
   </footer>
 
   <!-- Scripts: three.js first, then the avatar engine, then the app -->
-  <script src="vendor/three.min.js"></script>
-  <script src="js/avatar.js"></script>
-  <script src="js/signplayer.js"></script>
-  <script src="js/voice.js"></script>
-  <script src="js/app.js"></script>
+  <script src="vendor/three.min.js?v=20261231"></script>
+  <script src="js/avatar.js?v=20261231"></script>
+  <script src="js/signplayer.js?v=20261231"></script>
+  <script src="js/voice.js?v=20261231"></script>
+  <script src="js/app.js?v=20261231"></script>
 </body>
 </html>

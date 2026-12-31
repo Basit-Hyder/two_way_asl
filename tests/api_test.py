@@ -113,6 +113,19 @@ def main() -> int:
     code, res = post("/api/translate", {"text": "   "})
     check("empty sentence -> HTTP 400", code == 400, str(res.get("detail", ""))[:60])
 
+    # WH word must stay LAST even when negation is added (rule 2b/2c order)
+    code, res = post("/api/translate", {"text": "Why not come?"})
+    toks = res.get("gloss", "").split()
+    check("negation keeps the WH word last",
+          code == 200 and bool(toks) and toks[-1] == "WHY",
+          f"gloss={res.get('gloss')!r}")
+
+    # an opening auxiliary in a COMMAND is not a yes/no question
+    code, res = post("/api/translate", {"text": "Do not open the door."})
+    check("imperative gets no question classification",
+          code == 200 and res.get("question") is None,
+          f"question={res.get('question')!r}")
+
     # ----------------------------------------------------------- recognize
     # Build a synthetic 16-frame clip (coloured noise) to exercise the whole
     # pipeline: base64 -> decode -> preprocess -> pretrained model -> JSON.
@@ -156,6 +169,25 @@ def main() -> int:
         check("corrupt frame -> HTTP 400 with a clear message",
               code == 400 and "detail" in res, str(res.get("detail", ""))[:60])
 
+        # mixed resolutions (only reachable by non-browser clients) used to
+        # die inside np.stack as a 500 -> must be a clean 400.
+        img2 = rng.integers(0, 255, (240, 320, 3), dtype=np.uint8)
+        ok2, buf2 = cv2.imencode(".jpg", img2)
+        small = ("data:image/jpeg;base64," +
+                 base64.b64encode(buf2.tobytes()).decode("ascii"))
+        code, res = post("/api/recognize", {"frames": [frames[0], small]})
+        check("mixed frame sizes -> HTTP 400 with a clear message",
+              code == 400 and "resolution" in str(res.get("detail", "")),
+              str(res.get("detail", ""))[:70])
+
+        # two-window TTA path (temporal_crops=2 used to degenerate into two
+        # left-aligned windows) must still run end-to-end.
+        code, res = post("/api/recognize", {"frames": frames, "temporal_crops": 2},
+                         timeout=300)
+        check("temporal_crops=2 (two-window TTA) -> real prediction",
+              code == 200 and bool(res.get("gloss")) and res.get("temporal_crops") == 2,
+              f"HTTP {code} gloss={res.get('gloss')!r}")
+
     # --------------------------------------------------- static recognize
     # 21 synthetic landmarks shaped like an open hand (wrist at bottom,
     # fingers pointing up) - enough to exercise normalization + the MLP.
@@ -182,6 +214,12 @@ def main() -> int:
 
     code, res = post("/api/recognize_static", {"landmarks": synth[:10]})
     check("wrong landmark count -> HTTP 400", code == 400,
+          str(res.get("detail", ""))[:60])
+
+    # right count but broken inner shape must also be a clean 400 (it used
+    # to escape as IndexError -> HTTP 500).
+    code, res = post("/api/recognize_static", {"landmarks": [[0.5]] * 21})
+    check("malformed landmark row -> HTTP 400", code == 400,
           str(res.get("detail", ""))[:60])
 
     # --------------------------------------------------------------- model

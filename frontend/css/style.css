@@ -709,6 +709,30 @@ select {
 .topk-row.best .bar i { background: var(--grad); }
 .topk-row .val { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
 
+/* ------------------------------------------- captured-frame thumbnails --
+   "What the model saw": the first / middle / last frame of every clip, so
+   black, frozen or badly framed camera input is visible at a glance. */
+.pred-frames { margin-top: 14px; }
+.pred-frames-row { display: flex; gap: 8px; }
+.pred-frames-row figure { flex: 1; margin: 0; min-width: 0; text-align: center; }
+.pred-frames-row img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: #000;
+}
+.pred-frames-row figcaption {
+  font-size: .68rem;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-top: 5px;
+}
+#predFramesNote { margin-top: 6px; }
+
 .transcript {
   background: var(--bg-soft);
   border: 1px solid var(--line);

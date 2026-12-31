@@ -128,8 +128,11 @@ def check_cell_behaviour() -> bool:
     torch.utils = torch_utils
     torch.tensor = lambda *a, **k: None
     transformers = types.ModuleType("transformers")
+    # Mirrors the transformers>=5 signature (first arg renamed from `videos`
+    # to `images`): a stub that accepted ANY kwargs would silently hide the
+    # notebook calling the old keyword.
     transformers.AutoImageProcessor = types.SimpleNamespace(
-        from_pretrained=lambda *a, **k: (lambda videos, return_tensors: None))
+        from_pretrained=lambda *a, **k: (lambda images, return_tensors: None))
     sys.modules["decord"] = decord
     sys.modules["torch"] = torch
     sys.modules["torch.utils"] = torch_utils

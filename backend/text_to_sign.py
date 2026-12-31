@@ -617,12 +617,23 @@ def translate_text(text: str) -> Dict:
                       "detail": "WH-word is already in final position."})
 
     # 2c. Negation to the end of the clause
-    if "not" in kept and kept[-1] != "not":
+    if "not" in kept:
         kept.remove("not")
-        kept.append("not")
-        notes.append({"rule": "negation",
-                      "detail": "Placed NOT at the end of the sentence "
-                                "(ASL commonly negates at the end)."})
+        if kept and kept[-1] in WH_WORDS:
+            # Rule 2b already parked the question word at the very end;
+            # ASL keeps it last, so NOT goes directly in front of it.
+            kept.insert(len(kept) - 1, "not")
+            notes.append({"rule": "negation",
+                          "detail": "Placed NOT before the final question "
+                                    "word (negation sits at the end of the "
+                                    "clause, but the WH-word stays last)."})
+        elif kept and kept[-1] != "not":
+            kept.append("not")
+            notes.append({"rule": "negation",
+                          "detail": "Placed NOT at the end of the sentence "
+                                    "(ASL commonly negates at the end)."})
+        elif not kept:
+            kept.append("not")
 
     # 2d. Numbers, corpus-trained lexicon, pronouns, synonyms, morphology
     gloss_tokens: List[str] = []
@@ -713,7 +724,15 @@ def _detect_question(tokens: List[str], raw_text: str = "") -> Optional[str]:
     if tokens[0] in AUXILIARY or tokens[0] in {"can", "may", "is", "are",
                                                "do", "does", "did", "will",
                                                "would", "should", "could"}:
-        return "yes_no"
+        # Rule 3 without a '?' also catches COMMANDS ("Do not open the
+        # door.", "Have a seat.") - those must not get question eyebrows.
+        # An auxiliary followed by a subject ("Do you...", "Is John...")
+        # still reads as a yes/no question.
+        subjects = {"i", "you", "we", "he", "she", "it", "they",
+                    "this", "that", "these", "those", "there"}
+        if len(tokens) > 1 and tokens[1] in subjects:
+            return "yes_no"
+        return None
     return None
 
 

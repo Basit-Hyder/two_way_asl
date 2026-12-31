@@ -70,7 +70,13 @@ class StaticSignClassifier:
                     "The static sign model has not been trained yet. "
                     "Run: python -m tools.build_static_alphabet")
             import joblib
-            self._payload = joblib.load(MODEL_PATH)
+            try:
+                self._payload = joblib.load(MODEL_PATH)
+            except Exception as exc:          # corrupt / partially-written file
+                raise StaticSignError(
+                    f"The static sign model file could not be read ({exc}). "
+                    "Retrain it from the Update & Health tab."
+                ) from exc
         return self._payload
 
     def load(self) -> dict:

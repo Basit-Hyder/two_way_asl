@@ -507,7 +507,7 @@ two_way_asl/
 ├── models/                    # downloaded weights land here (auto)
 ├── tests/
 │   ├── smoke_test.py          # downloads weights + runs one real prediction
-│   ├── api_test.py            # 24 checks against a running server
+│   ├── api_test.py            # 29 checks against a running server
 │   ├── bench.py               # CPU inference timing
 │   ├── eval_text_to_sign.py   # ACCURACY direction A (ASLG-PC12 held-out)
 │   ├── eval_sign_to_text.py   # ACCURACY direction B (real WLASL videos)
@@ -580,13 +580,16 @@ python -m tools.make_colab_notebook
 python -m tools.check_notebook
 ```
 
-Current results on the development machine: smoke test ✅, **24/24 API checks
+Current results on the development machine: smoke test ✅, **29/29 API checks
 ✅** (including a real prediction ≈12 s warm on CPU and a live letter
 prediction from the 3-source model), and the UI verified in Chromium with
 **zero console errors** (translation → avatar playback, camera hand-tracking
 pipeline via injected landmarks, live letter readout, fingerspelling
-assembly, prediction panel, history table, and the Update Center's
-status/pull/retrain flow end-to-end).
+assembly, prediction panel, history table, the Update Center's
+status/pull/retrain flow end-to-end, and the black/frozen-camera rejection:
+black feed → clear advice instead of a wrong word, frozen feed → clear
+advice, moving feed → real prediction with "what the model saw"
+thumbnails).
 
 Measured accuracy is reported in [Pretrained model details (honest
 numbers)](#pretrained-model-details-honest-numbers) and
@@ -630,6 +633,7 @@ numbers)](#pretrained-model-details-honest-numbers) and
 | Avatar stage says the engine is missing | Make sure `frontend/js/avatar.js` and `frontend/js/signplayer.js` exist, then hard-refresh (Ctrl+F5) |
 | Predictions look random on static images | The model expects a **video clip of a real sign**: hold ~1.5 s to arm, then **move during the 3.2 s “SIGN NOW” recording** — and only the 100 chip-listed words are in its vocabulary |
 | Camera preview shows a **crossed-camera icon / black box** although the button says *Stop camera* | The browser opened the stream but the OS delivers **no pictures**. Close other apps using the camera (Zoom/Teams), check the privacy shutter or Fn camera key, allow the camera for this site (icon in the address bar), then press **Stop camera → Start camera**. The app now detects this itself and shows the same advice over the preview |
+| Every sign predicts the **same word** (e.g. always `candy`) | The clip reaching the model is effectively *identical every time* — a frozen feed, a blank/covered camera, or no movement during the countdown (a featureless clip always lands on one attractor word). Look at the new **“What the model saw”** thumbnails under the result: if they are black, blank or never change, do the **Stop → Start camera** reset from the row above and perform the sign **during** the “SIGN NOW” countdown. The app now rejects black/frozen clips outright instead of returning a confident wrong word |
 
 ---
 

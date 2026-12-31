@@ -24,7 +24,15 @@
     let data = null;
     try { data = await res.json(); } catch (e) { /* non-JSON error page */ }
     if (!res.ok) {
-      const msg = (data && data.detail) ? data.detail : ("Request failed (" + res.status + ")");
+      let detail = data && data.detail;
+      if (Array.isArray(detail)) {
+        // FastAPI 422 validation errors are [{loc, msg, type}, ...] - joining
+        // them directly would render as "[object Object]".
+        detail = detail.map(d => (d && (d.msg || d.message)) || String(d)).join("; ");
+      } else if (detail && typeof detail === "object") {
+        detail = JSON.stringify(detail);
+      }
+      const msg = detail || ("Request failed (" + res.status + ")");
       const err = new Error(msg);
       err.status = res.status;
       throw err;
@@ -1042,14 +1050,46 @@
     state.capturing = true;
     $("camBtn").disabled = true;
     setAutoStatus("Analyzing…", true);
+    AUTO.inputError = false;               // fresh attempt: allow status text
 
     try {
       // 1) record the clip --------------------------------------------
-      const frames = await recordClip();
+      const clip = await recordClip();
+      const frames = clip.frames;
       if (!frames.length) {
-        throw new Error(
+        const e = new Error(
           "No frames could be read from the camera. The feed may still be " +
           "starting - wait a second and try again.");
+        e.input = true;
+        throw e;
+      }
+
+      // Show the user exactly what will be sent - and reject dead input
+      // BEFORE spending ~30 s of CPU on it. A black or frozen picture is
+      // what turns every sign into the same confident (wrong) word: the
+      // model maps featureless clips to one attractor class (measured:
+      // blank frame -> "candy" at 87%).
+      showCapturedFrames(frames, clip.stats);
+      const st = clip.stats;
+      if (st && st.brightness < 10) {
+        const e = new Error(
+          "The camera picture is completely black, so there is nothing to " +
+          "recognize. Check the privacy shutter / lens cover, close any other " +
+          "app that is using the camera, or press the Fn camera key - then " +
+          "press Stop camera → Start camera.");
+        e.input = true;
+        throw e;
+      }
+      if (st && st.changed < 0.004) {
+        const e = new Error(
+          "Nothing in the picture changed during the whole recording, so " +
+          "there is no sign to recognize. Either the video feed is frozen " +
+          "(close other camera apps, then Stop → Start camera), you are " +
+          "outside the dashed box, or the sign was not performed DURING the " +
+          "\"SIGN NOW\" countdown - holding still only ARMS the recorder, " +
+          "then you move while it counts down.");
+        e.input = true;
+        throw e;
       }
 
       // 2) send it to the pretrained model ----------------------------
@@ -1072,6 +1112,20 @@
                                 { frames, model: modelKey, temporal_crops: crops });
 
       renderPrediction(result);
+      // Borderline case: the clip barely changed. Still show the result,
+      // but tell the user why it is likely wrong instead of letting a
+      // confident-looking word pass unexplained. The note under the
+      // thumbnails is sticky (the status line loops), so mirror it there.
+      if (st && st.changed < 0.012) {
+        const warn = "The clip barely moved - perform the sign DURING the " +
+          "\"SIGN NOW\" countdown (holding still only arms the recorder).";
+        $("camStatus").textContent += " Note: " + warn;
+        const note = $("predFramesNote");
+        if (note) {
+          note.textContent = (note.textContent ? note.textContent + " • " : "") + warn;
+          note.hidden = false;
+        }
+      }
       addHistory(result);
       appendTranscript(result.gloss);
       // Auto-speaking every result gets noisy (and will be much noisier once
@@ -1083,7 +1137,11 @@
       }
     } catch (err) {
       $("predWord").textContent = "—";
-      $("camStatus").textContent = "Recognition failed: " + err.message;
+      // Input-quality rejections (black / frozen picture) already carry a
+      // full explanation - do not bury it behind "Recognition failed:".
+      $("camStatus").textContent = err.input ? err.message
+                                             : "Recognition failed: " + err.message;
+      if (err.input) AUTO.inputError = true;   // keep the message on screen
       $("topK").innerHTML = "";
       $("confBlock").hidden = true;
       // 409 = model still downloading / missing, 503 = model not usable:
@@ -1109,24 +1167,61 @@
     }
   }
 
+  /* ------------------------------------- input-quality stats for a clip --
+     Every captured frame is thumbnailed to 32x24 so we can tell, BEFORE
+     spending ~30 s of CPU inference, whether the camera actually gave us a
+     usable picture: a black frame (covered lens) or a clip where nothing
+     moves (frozen feed, or the signer never performed the sign during the
+     countdown) would otherwise come back as a confidently wrong word. */
+  function clipStats(sigs, bright) {
+    if (!sigs.length) return null;
+    const n = sigs.length;
+    const brightness = bright.reduce((a, b) => a + b, 0) / n;
+    let motion = 0;
+    for (let i = 1; i < n; i++) {
+      let s = 0;
+      const a = sigs[i - 1], b = sigs[i];
+      for (let j = 0; j < a.length; j++) s += Math.abs(a[j] - b[j]);
+      motion += s / a.length;
+    }
+    motion = n > 1 ? motion / (n - 1) / 255 : 0;
+    let changed = 0;
+    const f = sigs[0], l = sigs[n - 1];
+    for (let j = 0; j < f.length; j++) changed += Math.abs(f[j] - l[j]);
+    changed = changed / f.length / 255;
+    return { brightness, motion, changed, frames: n };
+  }
+
   /** Grab FRAMES frames spread over CAPTURE_MS from the live <video>,
-      cropped to the signing box (4:3, matching the training data). */
+      cropped to the signing box (4:3, matching the training data).
+      Resolves { frames, stats } - stats describes what the clip looked like
+      (brightness / movement) so bad input can be rejected up front. */
   function recordClip() {
     return new Promise((resolve) => {
       const frames = [];
+      const sigs = [];
+      const bright = [];
       const canvas = document.createElement("canvas");
       canvas.width = OUT_W;
       canvas.height = OUT_H;
       const ctx = canvas.getContext("2d");
+      const stat = document.createElement("canvas");
+      stat.width = 32; stat.height = 24;
+      const statCtx = stat.getContext("2d");
       const interval = CAPTURE_MS / FRAMES;
       const started = Date.now();
       // Freeze the box for the whole clip so every frame is framed identically.
       const box = cropRect();
+      const done = () => {
+        clearInterval(timer);
+        $("camCountdown").hidden = true;
+        resolve({ frames, stats: clipStats(sigs, bright) });
+      };
 
       $("camCountdown").hidden = false;
 
       const timer = setInterval(() => {
-        if (!state.cameraStream) { clearInterval(timer); resolve(frames); return; }
+        if (!state.cameraStream) { done(); return; }
         const remain = Math.max(0, (CAPTURE_MS - (Date.now() - started)) / 1000);
         $("camCountdown").textContent =
           remain > 0.05 ? "SIGN NOW  " + remain.toFixed(1) + "s" : "";
@@ -1145,12 +1240,22 @@
             ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
           }
           frames.push(canvas.toDataURL("image/jpeg", 0.85));
+          // Downscale for the input-quality stats (brightness + movement).
+          statCtx.drawImage(canvas, 0, 0, stat.width, stat.height);
+          const d = statCtx.getImageData(0, 0, stat.width, stat.height).data;
+          const sig = new Float32Array(stat.width * stat.height);
+          let sum = 0;
+          for (let i = 0, j = 0; i < d.length; i += 4, j++) {
+            const v = (d[i] + d[i + 1] + d[i + 2]) / 3;
+            sig[j] = v;
+            sum += v;
+          }
+          sigs.push(sig);
+          bright.push(sum / sig.length);
         } catch (e) { /* frame skipped */ }
 
         if (frames.length >= FRAMES || Date.now() - started >= CAPTURE_MS) {
-          clearInterval(timer);
-          $("camCountdown").hidden = true;
-          resolve(frames);
+          done();
         }
       }, interval);
     });
@@ -1172,6 +1277,9 @@
     prevGesture: null,      // gesture observed on the previous frame
     gestureAtResult: null,  // gesture that produced the last prediction
     awaitingReset: false,   // true after a result until the pose changes
+    inputError: false,      // last capture was rejected (black/frozen feed):
+                            // keep the explanation on screen instead of the
+                            // "Predicted ..." status until the user resets
     nextReadyAt: 0,         // timestamp when the cooldown ends
     lastStatusFetch: 0,
     statusAt: 0,
@@ -1222,6 +1330,7 @@
       AUTO.prevCx = AUTO.prevCy = null;
       AUTO.prevGesture = null;
       AUTO.awaitingReset = false;          // hands leaving frame = a reset
+      AUTO.inputError = false;
       if (now - AUTO.statusAt > 500) {
         AUTO.statusAt = now;
         setAutoStatus("Looking for your hands…", true);
@@ -1248,14 +1357,21 @@
         AUTO.steadySince = 0;
         if (now - AUTO.statusAt > 600) {
           AUTO.statusAt = now;
-          setAutoStatus("Waiting for your next sign…", true);
-          $("camStatus").textContent =
-            'Predicted "' + (AUTO.gestureAtResult || "sign") +
-            '". Change your sign (or lower your hands) to predict again.';
+          if (AUTO.inputError) {
+            // A black/frozen clip was rejected: the explanation in camStatus
+            // must survive this status loop (it is the whole diagnosis).
+            setAutoStatus("Fix the camera picture (see message), then change your pose to retry", true);
+          } else {
+            setAutoStatus("Waiting for your next sign…", true);
+            $("camStatus").textContent =
+              'Predicted "' + (AUTO.gestureAtResult || "sign") +
+              '". Change your sign (or lower your hands) to predict again.';
+          }
         }
         return;
       }
       AUTO.awaitingReset = false;          // a NEW sign is being formed
+      AUTO.inputError = false;             // ...so normal status text resumes
     }
 
     // --- steady-hold timer ----------------------------------------------
@@ -1314,7 +1430,7 @@
 
     AUTO.gestureAtResult = gesture;         // what the "reset" must differ from
     AUTO.steadySince = 0;
-    setAutoStatus("Recording 2.5 s…", true);
+    setAutoStatus("Recording " + (CAPTURE_MS / 1000).toFixed(1) + " s…", true);
     captureAndRecognize();                  // async; sets state.capturing
   }
 
@@ -1408,6 +1524,41 @@
   });
 
 
+  /** Show the first / middle / last captured frame so the user can see
+      exactly what the model was given (catches black, frozen or badly
+      framed input at a glance) plus a one-line quality summary. */
+  function showCapturedFrames(frames, stats) {
+    const box = $("predFrames");
+    if (!box) return;
+    const picks = frames.length >= 3
+      ? [frames[0], frames[Math.floor(frames.length / 2)],
+         frames[frames.length - 1]]
+      : frames.slice();
+    ["pfStart", "pfMid", "pfEnd"].forEach((id, i) => {
+      const img = $(id);
+      if (!img) return;
+      if (i < picks.length) {
+        img.src = picks[i];
+        img.hidden = false;
+      } else {
+        img.removeAttribute("src");
+        img.hidden = true;
+      }
+    });
+    box.hidden = false;
+    const note = $("predFramesNote");
+    if (note) {
+      if (stats) {
+        note.textContent =
+          `${stats.frames} frames • brightness ${Math.round(stats.brightness)}/255 ` +
+          `• movement ${((stats.changed || 0) * 100).toFixed(1)}% first→last`;
+        note.hidden = false;
+      } else {
+        note.hidden = true;
+      }
+    }
+  }
+
   function renderPrediction(result) {
     $("predWord").textContent = result.gloss.toUpperCase();
 
@@ -1438,7 +1589,7 @@
     $("predMeta").textContent =
       `Model: ${result.model_label} • ${result.num_classes} glosses • ` +
       `inference ${result.inference_seconds}s • ${result.frames_received} frames ` +
-      `${result.input_size[0]}×${result.input_size[1]} • ` +
+      `${result.input_size[1]}×${result.input_size[0]} • ` +
       `published top-1 ${fmtPct(result.published_top1)} / top-5 ${fmtPct(result.published_top5)} ` +
       `on the WLASL test set (from the model card)`;
 
