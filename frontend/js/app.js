@@ -40,12 +40,12 @@
     return data;
   }
 
-  function post(path, body) {
-    return api(path, {
+  function post(path, body, extra) {
+    return api(path, Object.assign({
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
-    });
+    }, extra || {}));
   }
 
   const fmtPct = (x) => (x * 100).toFixed(x >= 0.1 ? 0 : 1) + "%";
@@ -235,7 +235,10 @@
   /* ============================================= FEATURE A: translation == */
   $("translateBtn").addEventListener("click", translate);
 
+  let translateBusy = false;   // double-submit guard (Enter spam / double-click)
+
   async function translate() {
+    if (translateBusy) return;      // a slower OLD response must not win
     const text = input.value.trim();
     if (!text) {
       $("glossBox").textContent = "Please type or say a sentence first.";
@@ -243,16 +246,21 @@
       return;
     }
 
+    translateBusy = true;
+    $("translateBtn").disabled = true;
     $("glossBox").textContent = "Translating…";
     $("glossBox").className = "gloss-box placeholder";
 
     try {
       const result = await post("/api/translate", { text });
       renderTranslation(result);
-      await setupSequence(result);   // await so avatar errors surface here
+      setupSequence(result);              // render the sign sequence (text)
     } catch (err) {
       $("glossBox").textContent = "Translation failed: " + err.message;
       $("glossBox").className = "gloss-box placeholder";
+    } finally {
+      translateBusy = false;
+      $("translateBtn").disabled = false;
     }
   }
 
@@ -303,66 +311,15 @@
       (result.fully_supported ? "" : " • partially supported");
   }
 
-  /* ============================================ FEATURE A: 3D avatar ===== */
-  function initStage() {
-    if (state.stageReady) return true;
-    if (typeof Avatar === "undefined" || typeof SignPlayer === "undefined") {
-      $("stagePlaceholder").innerHTML =
-        "The 3D avatar engine could not be loaded (js/avatar.js or js/signplayer.js missing).";
-      return false;
-    }
-    try {
-      const container = $("avatarStage");
-      const avatar = new Avatar(container);
-      avatar.build();
-      avatar.startIdle();
-
-      const player = new SignPlayer(avatar);
-      player.onUpdate((s) => {
-        $("progressBar").style.width = (s.progress * 100).toFixed(1) + "%";
-        // s.index is clamped to total-1, so on the very last frame (finished)
-        // it would read "N-1 / N" even though the bar is at 100%.
-        const shown = s.finished ? s.total : s.index + (s.playing ? 1 : 0);
-        $("progressLabel").textContent = `${shown} / ${s.total} signs`;
-        $("currentSign").textContent = s.currentGloss || "—";
-        highlightStep(s.index, s.playing);
-      });
-      player.onFinish(() => {
-        $("currentSign").textContent = "✓ Finished";
-        highlightStep(-1, false);
-        try { avatar.startIdle(); } catch (e) {}
-      });
-      player.onUnsupported((gloss, reason) => {
-        $("currentSign").textContent = "✗ " + gloss;
-      });
-
-      state.avatar = avatar;
-      state.player = player;
-      state.stageReady = true;
-
-      const ph = $("stagePlaceholder");
-      if (ph) ph.remove();
-
-      window.addEventListener("resize", () => { try { avatar.resize(); } catch (e) {} });
-      return true;
-    } catch (err) {
-      console.error("Avatar init failed:", err);
-      $("stagePlaceholder").textContent = "3D avatar failed to start: " + err.message;
-      return false;
-    }
-  }
-
-  async function ensureLibrary() {
-    if (state.signLibrary) return state.signLibrary;
-    state.signLibrary = await api("/api/signs");
-    return state.signLibrary;
-  }
-
-  async function setupSequence(result) {
+  /* ======================================= FEATURE A: sign sequence ======
+     The 3D avatar (three.js / avatar.js / signplayer.js) was removed on
+     request - the translation still renders its full sign sequence as a
+     text list so the gloss order stays visible. */
+  function setupSequence(result) {
     state.steps = result.steps;
 
-    // --- step list -------------------------------------------------------
     const ol = $("stepList");
+    if (!ol) return;
     ol.innerHTML = "";
     result.steps.forEach((s, i) => {
       const li = el("li");
@@ -375,51 +332,7 @@
       ol.appendChild(li);
     });
     if (!result.steps.length) ol.appendChild(el("li", "muted", "Nothing to sign."));
-
-    // --- enable controls -------------------------------------------------
-    $("playBtn").disabled = false;
-    $("pauseBtn").disabled = false;
-    $("replayBtn").disabled = false;
-
-    if (!initStage()) return;
-
-    try {
-      await ensureLibrary();
-      state.player.setLibrary(state.signLibrary);
-      state.player.setSteps(result.steps, { question: result.question || null });
-      state.player.setSpeed(parseFloat($("speedSelect").value));
-      $("progressBar").style.width = "0%";
-      $("progressLabel").textContent = `0 / ${result.steps.length} signs`;
-      $("currentSign").textContent = "Ready - press Play";
-      // Auto-play: the user just asked for a translation, show it immediately.
-      state.player.play();
-    } catch (err) {
-      console.error(err);
-      $("currentSign").textContent = "Avatar error: " + err.message;
-    }
   }
-
-  function highlightStep(index, playing) {
-    const items = $("stepList").children;
-    for (let i = 0; i < items.length; i++) {
-      items[i].classList.toggle("active", playing && i === index);
-    }
-  }
-
-  $("playBtn").addEventListener("click", () => {
-    if (!state.player) return;
-    try { state.avatar.stopIdle(); } catch (e) {}
-    state.player.play();
-  });
-  $("pauseBtn").addEventListener("click", () => { if (state.player) state.player.pause(); });
-  $("replayBtn").addEventListener("click", () => {
-    if (!state.player) return;
-    try { state.avatar.stopIdle(); } catch (e) {}
-    state.player.replay();
-  });
-  $("speedSelect").addEventListener("change", () => {
-    if (state.player) state.player.setSpeed(parseFloat($("speedSelect").value));
-  });
 
   /* ============================================== FEATURE B: camera ====== */
   const video = $("video");
@@ -508,6 +421,7 @@
     loading: false,
     available: false,   // becomes true once the solution actually loads
     running: false,
+    gen: 0,             // loop generation: a stale loop exits when it bumps
     lastLandmarks: [],  // normalized to the video frame
     lastHandedness: [],
     target: null,       // {x, y} the crop box eases towards
@@ -799,17 +713,35 @@
   async function handLoop() {
     if (handState.running) return;
     handState.running = true;
-    while (handState.running && state.cameraStream) {
+    const gen = ++handState.gen;   // stale loop from a fast stop->start exits
+    let fails = 0;
+    while (handState.running && state.cameraStream && handState.gen === gen) {
       if (handState.hands && video.readyState >= 2) {
-        try { await handState.hands.send({ image: video }); }
-        catch (e) { /* one bad frame - keep going */ }
+        try {
+          await handState.hands.send({ image: video });
+          fails = 0;
+        } catch (e) {
+          // The CDN <script> can load while its WASM/model assets fail: then
+          // every send() rejects, onHandResults never fires, and auto-predict
+          // would die silently forever. After 5 consecutive failures go
+          // offline and fall back to timer mode instead.
+          if (++fails >= 5) {
+            handState.available = false;
+            handState.hands = null;     // clean retry on next camera start
+            handCtx.clearRect(0, 0, handCanvas.width, handCanvas.height);
+            $("handGesture").textContent = "Hand overlay unavailable";
+            $("handCount").textContent = "offline - camera still works";
+            startAutoFallback();
+            break;
+          }
+        }
       } else {
         await new Promise((r) => setTimeout(r, 250));
       }
       // small pause so the UI stays responsive on CPU-only machines
       await new Promise((r) => setTimeout(r, 60));
     }
-    handState.running = false;
+    if (handState.gen === gen) handState.running = false;
   }
 
   async function startHandTracking() {
@@ -830,10 +762,19 @@
 
   /** Timed fallback used only when the MediaPipe hand tracker is offline. */
   function startAutoFallback() {
+    if (!state.cameraStream) return;   // camera stopped while loading hands
     if (state.autoTimer) return;
     setAutoStatus("Auto-predict (timer mode)…", true);
     state.autoTimer = setInterval(() => {
       if (!state.cameraStream || state.capturing || !autoPredictOn()) return;
+      // Respect the state machine's rules even without landmarks: a pending
+      // result needs its cooldown, and in timer mode the cooldown expiry IS
+      // the reset (there is no pose change to observe).
+      if (AUTO.awaitingReset) {
+        if (Date.now() < AUTO.nextReadyAt) return;
+        AUTO.awaitingReset = false;
+      }
+      if (Date.now() < AUTO.nextReadyAt) return;
       if (autoModelLoaded() !== true) return;
       setAutoStatus("Sign now! Recording…", true);
       captureAndRecognize();
@@ -964,6 +905,7 @@
     FRAME_WATCH.lastCount = cameraFrameCount();
     FRAME_WATCH.lastFrameAt = performance.now();
     FRAME_WATCH.warned = false;
+    FRAME_WATCH.wasHidden = false;
 
     // permission revoked / device yanked -> shut down cleanly with a reason
     const vt = stream && stream.getVideoTracks ? stream.getVideoTracks()[0] : null;
@@ -981,7 +923,15 @@
 
     FRAME_WATCH.timer = setInterval(() => {
       if (!state.cameraStream) { stopFrameWatch(); return; }
-      if (document.hidden) return;        // background tabs can pause video
+      if (document.hidden) { FRAME_WATCH.wasHidden = true; return; }
+      if (FRAME_WATCH.wasHidden) {
+        // First tick back in view: the background dwell must not count as
+        // "no picture" - re-baseline before judging (no false alarm flash).
+        FRAME_WATCH.wasHidden = false;
+        FRAME_WATCH.lastCount = cameraFrameCount();
+        FRAME_WATCH.lastFrameAt = performance.now();
+        return;
+      }
       const c = cameraFrameCount();
       if (c !== FRAME_WATCH.lastCount) {
         FRAME_WATCH.lastCount = c;
@@ -1024,38 +974,52 @@
 
   async function captureAndRecognize() {
     if (!state.cameraStream || state.capturing) return;
-
-    // Refresh status if we never got it (or it is stale) so the guard below
-    // reflects reality instead of blocking on an unrelated model's warmup.
-    if (!state.status) {
-      try { await loadStatus(); } catch (e) { /* handled in loadStatus */ }
-    }
-    const status = state.status;
-    const def = status && status.models
-      ? status.models.find((m) => m.key === status.default_model) : null;
-
-    if (status && status.warmup && status.warmup.state === "loading" && !(def && def.loaded)) {
-      $("camStatus").textContent = "The pretrained model is still loading - one moment…";
-      return;
-    }
-    if (status && def && !def.loaded) {
-      $("camStatus").textContent =
-        status.warmup && status.warmup.state === "error"
-          ? "The model failed to load: " + (status.warmup.message || "unknown error") +
-            " - open the 'Vocabulary & Model Info' tab and press 'Load this model'."
-          : "The model is not loaded yet - open the 'Vocabulary & Model Info' tab to load it.";
-      return;
-    }
-
+    // Set BEFORE the first await below: otherwise two callers (AUTO fire +
+    // timer fallback) can both pass the guard while loadStatus() is pending
+    // and record two overlapping clips.
     state.capturing = true;
-    $("camBtn").disabled = true;
-    setAutoStatus("Analyzing…", true);
-    AUTO.inputError = false;               // fresh attempt: allow status text
+    let began = false;                 // true once recording actually starts
 
     try {
+      // Refresh status if we never got it (or it is stale) so the guard below
+      // reflects reality instead of blocking on an unrelated model's warmup.
+      if (!state.status) {
+        try { await loadStatus(); } catch (e) { /* handled in loadStatus */ }
+      }
+      const status = state.status;
+      const def = status && status.models
+        ? status.models.find((m) => m.key === status.default_model) : null;
+
+      if (status && status.warmup && status.warmup.state === "loading" && !(def && def.loaded)) {
+        $("camStatus").textContent = "The pretrained model is still loading - one moment…";
+        return;
+      }
+      if (status && def && !def.loaded) {
+        $("camStatus").textContent =
+          status.warmup && status.warmup.state === "error"
+            ? "The model failed to load: " + (status.warmup.message || "unknown error") +
+              " - open the 'Vocabulary & Model Info' tab and press 'Load this model'."
+            : "The model is not loaded yet - open the 'Vocabulary & Model Info' tab to load it.";
+        return;
+      }
+
+      began = true;
+      $("camBtn").disabled = true;
+      setAutoStatus("Analyzing…", true);
+      AUTO.inputError = false;               // fresh attempt: allow status text
+
       // 1) record the clip --------------------------------------------
       const clip = await recordClip();
       const frames = clip.frames;
+      if (!state.cameraStream) {
+        // recordClip() stops early when the stream dies: a half-recorded
+        // clip is garbage input - say so instead of predicting on it.
+        const e = new Error(
+          "The camera stopped during the recording (device disconnected or " +
+          "permission revoked). Press Start camera to try again.");
+        e.input = true;
+        throw e;
+      }
       if (!frames.length) {
         const e = new Error(
           "No frames could be read from the camera. The feed may still be " +
@@ -1080,7 +1044,12 @@
         e.input = true;
         throw e;
       }
-      if (st && st.changed < 0.004) {
+      // "frozen" only when BOTH measures show no life. A valid sign that
+      // returns to its starting pose has changed (first->last) ~0 but a clear
+      // frame-to-frame motion, so judging on first->last alone would reject
+      // perfectly good clips.
+      const life = st ? Math.max(st.changed, st.motion) : 0;
+      if (st && life < 0.004) {
         const e = new Error(
           "Nothing in the picture changed during the whole recording, so " +
           "there is no sign to recognize. Either the video feed is frozen " +
@@ -1108,15 +1077,25 @@
       $("predWord").textContent = "…";
 
       const modelKey = state.status ? state.status.default_model : null;
-      const result = await post("/api/recognize",
-                                { frames, model: modelKey, temporal_crops: crops });
+      // No request may hang forever: a stalled server must not leave the
+      // camera button disabled and the auto machine frozen (dead kiosk).
+      const ctrl = new AbortController();
+      const killTimer = setTimeout(() => ctrl.abort(), 90000);
+      let result;
+      try {
+        result = await post("/api/recognize",
+                            { frames, model: modelKey, temporal_crops: crops },
+                            { signal: ctrl.signal });
+      } finally {
+        clearTimeout(killTimer);
+      }
 
       renderPrediction(result);
       // Borderline case: the clip barely changed. Still show the result,
       // but tell the user why it is likely wrong instead of letting a
       // confident-looking word pass unexplained. The note under the
       // thumbnails is sticky (the status line loops), so mirror it there.
-      if (st && st.changed < 0.012) {
+      if (st && life < 0.012) {
         const warn = "The clip barely moved - perform the sign DURING the " +
           "\"SIGN NOW\" countdown (holding still only arms the recorder).";
         $("camStatus").textContent += " Note: " + warn;
@@ -1136,7 +1115,15 @@
         $("ttsStatus").textContent = 'Press 🔊 to speak "' + result.gloss + '".';
       }
     } catch (err) {
+      if (err && err.name === "AbortError") {
+        err = new Error("The server did not answer within 90 seconds - check " +
+                        "the server terminal for errors, then try again.");
+      }
       $("predWord").textContent = "—";
+      $("predWord").classList.remove("low-conf");  // no stale styling
+      $("predMeta").textContent = "";              // no stale model line
+      $("speakBtn").disabled = true;               // nothing new to speak
+      $("repeatBtn").disabled = true;
       // Input-quality rejections (black / frozen picture) already carry a
       // full explanation - do not bury it behind "Recognition failed:".
       $("camStatus").textContent = err.input ? err.message
@@ -1159,6 +1146,15 @@
       // the pose before predicting again (never hammer the same held sign).
       AUTO.awaitingReset = true;
       AUTO.nextReadyAt = Date.now() + AUTO.COOLDOWN_MS;
+      // Fresh status baseline: the looping status machine must not clobber
+      // the result/diagnosis message the instant capture ends.
+      AUTO.statusAt = Date.now();
+      // The sign was performed DURING the capture, so the very first frame
+      // after it is NOT "the pose changed": seed an empty baseline so only a
+      // genuinely new pose clears awaitingReset (otherwise the same held
+      // sign re-fires every ~5 s).
+      AUTO.prevCx = AUTO.prevCy = null;
+      AUTO.prevGesture = null;
       if (state.cameraStream && autoPredictOn()) {
         setAutoStatus("Watching again shortly…", true);
       } else if (state.cameraStream) {
@@ -1447,8 +1443,18 @@
     if (!ref.promise) {
       ref.promise = fetch("img/reference/manifest.json", { cache: "no-cache" })
         .then((res) => (res.ok ? res.json() : null))
-        .then((m) => { ref.manifest = m; return m; })
-        .catch(() => { ref.manifest = null; return null; });
+        .then((m) => {
+          ref.manifest = m;
+          // A transient failure must not poison the session: drop the cached
+          // promise so the NEXT caller retries instead of getting null forever.
+          if (!m) ref.promise = null;
+          return m;
+        })
+        .catch(() => {
+          ref.manifest = null;
+          ref.promise = null;
+          return null;
+        });
     }
     return ref.promise;
   }
@@ -1470,7 +1476,10 @@
     }
     ref.current = gloss;
     img.hidden = false;
-    img.onerror = () => { img.hidden = true; };
+    img.onerror = () => {
+      img.hidden = true;
+      cap.textContent = "Reference image failed to load.";
+    };
     img.src = "img/reference/" + entry.file;
     img.alt = "Reference photo of the sign " + gloss;
     cap.textContent =
@@ -1603,6 +1612,15 @@
         "movement during the 'SIGN NOW' countdown, and fill the dashed box " +
         "with your upper body - then try again.";
       $("predWord").classList.add("low-conf");
+      // The status line is throttled/looped by the auto machine, so mirror
+      // the advice into the sticky note under the thumbnails - it survives
+      // the status loop and stays until the next capture replaces it.
+      const lcNote = $("predFramesNote");
+      if (lcNote) {
+        lcNote.textContent = (lcNote.textContent ? lcNote.textContent + " • " : "") +
+          "Low confidence - sign one of the 100 words from the list, with full movement inside the box.";
+        lcNote.hidden = false;
+      }
     } else {
       $("camStatus").textContent =
         `Predicted "${result.gloss}" at ${fmtPct(conf)} confidence.`;
@@ -1931,7 +1949,22 @@
     let data;
     try {
       data = await api("/api/update/log");
+      upd.fails = 0;
     } catch (err) {
+      // If the server dies mid-update, give up after ~12 s instead of
+      // spinning forever with the Update buttons locked and no message.
+      upd.fails = (upd.fails || 0) + 1;
+      if (upd.fails >= 10) {
+        clearInterval(upd.timer);
+        upd.timer = null;
+        upd.running = false;
+        setUpdButtons(false);
+        const lbl = $("updProgressLabel");
+        if (lbl) {
+          lbl.textContent =
+            "❌ Lost contact with the server during the update - check the server terminal, then refresh.";
+        }
+      }
       return;                       // transient - next tick retries
     }
     renderUpdateLog(data.log || []);

@@ -16,7 +16,7 @@
       <span class="logo" aria-hidden="true">🤟</span>
       <div>
         <h1>Two-Way ASL Recognition &amp; Translation System</h1>
-        <p class="tagline">Voice / Text&nbsp;→&nbsp;animated 3D signing avatar &nbsp;•&nbsp; Sign&nbsp;→&nbsp;text &amp; speech</p>
+        <p class="tagline">Voice / Text&nbsp;→&nbsp;ASL gloss &amp; sign sequence &nbsp;•&nbsp; Sign&nbsp;→&nbsp;text &amp; speech</p>
       </div>
     </div>
     <div class="top-status">
@@ -35,7 +35,7 @@
 
   <main>
 
-    <!-- ================= FEATURE A : TEXT/SPEECH -> ASL AVATAR ================= -->
+    <!-- ================= FEATURE A : TEXT/SPEECH -> ASL GLOSS ================= -->
     <section id="tabA" class="tab-panel active">
 
       <div class="grid grid-a">
@@ -82,49 +82,16 @@
         </div>
       </div>
 
-      <!-- Step 3: avatar stage -->
+      <!-- Step 3: sign sequence (text breakdown of the translation) -->
       <div class="card stage-card">
-        <h2><span class="step-num">3</span> 3D avatar performance</h2>
+        <h2><span class="step-num">3</span> Sign sequence</h2>
 
-        <div class="stage-wrap">
-          <div id="avatarStage" class="avatar-stage">
-            <div id="stagePlaceholder" class="stage-placeholder">Translate a sentence, then press <strong>Play</strong>.</div>
-          </div>
-
-          <aside class="stage-side">
-            <div id="currentSign" class="current-sign">—</div>
-
-            <div class="progress" aria-label="progress">
-              <div id="progressBar" class="progress-fill"></div>
-            </div>
-            <div id="progressLabel" class="muted small">0 / 0 signs</div>
-
-            <div class="controls">
-              <button id="playBtn" class="primary" disabled>▶ Play</button>
-              <button id="pauseBtn" disabled>⏸ Pause</button>
-              <button id="replayBtn" disabled>🔁 Replay</button>
-            </div>
-
-            <label class="speed-label">Speed
-              <select id="speedSelect">
-                <option value="0.5">0.5× (slow, for study)</option>
-                <option value="1" selected>1× (normal)</option>
-                <option value="1.5">1.5×</option>
-                <option value="2">2× (fast)</option>
-              </select>
-            </label>
-
-            <div class="field-label">Sign sequence</div>
-            <ol id="stepList" class="step-list"><li class="muted">No sequence yet.</li></ol>
-          </aside>
-        </div>
+        <ol id="stepList" class="step-list"><li class="muted">No sequence yet.</li></ol>
 
         <p class="muted small disclaimer">
-          The avatar performs simplified educational representations of standard ASL signs
-          (handshape, location, movement, palm orientation) written from common ASL references.
-          It is a stylised teaching aid, not a certified interpreter — check important signs
-          with a fluent signer. Words with no sign animation are clearly marked and fingerspelled,
-          which is real ASL practice, never a fake sign.
+          The sequence lists the ASL gloss order the translator produced.
+          Words with no sign animation are clearly marked and fingerspelled
+          letter by letter, which is real ASL practice, never a fake sign.
         </p>
       </div>
     </section>
@@ -312,7 +279,7 @@
         </div>
 
         <div class="card">
-          <h2>Avatar sign vocabulary</h2>
+          <h2>Sign vocabulary</h2>
           <div id="vocabMeta" class="muted small"></div>
           <div id="vocabBrowser" class="vocab"></div>
         </div>
@@ -397,10 +364,8 @@
     </p>
   </footer>
 
-  <!-- Scripts: three.js first, then the avatar engine, then the app -->
-  <script src="vendor/three.min.js?v=20261231"></script>
-  <script src="js/avatar.js?v=20261231"></script>
-  <script src="js/signplayer.js?v=20261231"></script>
+  <!-- Scripts: voice first, then the app. The 3D avatar (three.js /
+       avatar.js / signplayer.js) was removed on request - see git history. -->
   <script src="js/voice.js?v=20261231"></script>
   <script src="js/app.js?v=20261231"></script>
 </body>

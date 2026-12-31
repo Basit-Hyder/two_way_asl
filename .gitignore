@@ -62,3 +62,6 @@ Desktop.ini
 *.log
 .vscode/
 .idea/
+
+# live prediction log appended by /api/recognize (review of live tests)
+logs/

@@ -206,29 +206,70 @@ window.Voice = (function () {
       const speakNext = function () {
         if (myToken !== speakToken) return;         // cancelled / superseded
         if (idx >= chunks.length) { opts.onEnd && opts.onEnd(); return; }
-        const utter = new SpeechSynthesisUtterance(chunks[idx++]);
+        const piece = chunks[idx++];
+        const utter = new SpeechSynthesisUtterance(piece);
         if (!chosenVoice) pickVoice();
         if (chosenVoice) utter.voice = chosenVoice;
         utter.lang = (chosenVoice && chosenVoice.lang) || "en-US";
         utter.rate = opts.rate || 1;
         utter.pitch = 1;
+
+        // Watchdog: Chrome can silently drop an utterance (neither onend nor
+        // onerror ever fires). Without this the chunk chain dies and the UI
+        // stays "Speaking..." forever; with it we nudge and move on.
+        let settled = false;
+        let watch = 0;
+        const settle = function (fn) {
+          if (settled) return;
+          settled = true;
+          clearTimeout(watch);
+          fn();
+        };
+        watch = setTimeout(function () {
+          if (myToken !== speakToken || settled) return;
+          try { window.speechSynthesis.resume(); } catch (e) { /* ignore */ }
+          settle(function () { speakNext(); });
+        }, 8000 + piece.length * 90);   // generous even at slow rates
+
         utter.onend = function () {
           if (myToken !== speakToken) return;
-          // Chrome occasionally stalls between queued chunks - nudge it.
-          if (idx < chunks.length) {
-            try { window.speechSynthesis.resume(); } catch (e) { /* ignore */ }
-          }
-          speakNext();
+          settle(function () {
+            // Chrome occasionally stalls between queued chunks - nudge it.
+            if (idx < chunks.length) {
+              try { window.speechSynthesis.resume(); } catch (e) { /* ignore */ }
+            }
+            speakNext();
+          });
         };
         utter.onerror = function (e) {
-          if (e.error === "interrupted" || e.error === "canceled") return; // our cancel()
-          if (myToken !== speakToken) return;
-          opts.onError && opts.onError("Speech playback failed (" + e.error + ").");
+          if (myToken !== speakToken) {           // our own cancel / supersession
+            settled = true;
+            clearTimeout(watch);
+            return;
+          }
+          if (e.error === "interrupted" || e.error === "canceled") {
+            // Externally stopped (not our cancel): unstick the status line.
+            settle(function () {
+              opts.onError && opts.onError("Speech playback was interrupted.");
+            });
+            return;
+          }
+          settle(function () {
+            opts.onError && opts.onError("Speech playback failed (" + e.error + ").");
+          });
         };
-        window.speechSynthesis.speak(utter);
+        try {
+          window.speechSynthesis.speak(utter);
+        } catch (e) {
+          settle(function () {
+            opts.onError && opts.onError("Speech playback failed.");
+          });
+        }
       };
 
-      speakNext();
+      // Chrome's cancel()+immediate speak() race can drop the first
+      // utterance entirely - start on the next tick so cancel settles.
+      setTimeout(speakNext, 60);
       return true;
     } catch (err) {
       opts.onError && opts.onError("Speech playback failed: " + err.message);

@@ -216,9 +216,53 @@ def api_translate(req: TranslateRequest) -> dict:
     return result
 
 
+_PRED_LOG = config.PROJECT_ROOT / "logs" / "predictions.jsonl"
+
+
+def _log_prediction(record: dict) -> None:
+    """Append one JSON line to logs/predictions.jsonl - the live-test audit
+    trail: every recognition attempt (result or error) with timestamp, so a
+    session in the user's own browser can be reviewed after the fact.
+    Never raises: logging must not be able to break recognition.
+    """
+    try:
+        _PRED_LOG.parent.mkdir(parents=True, exist_ok=True)
+        record = {"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), **record}
+        with _PRED_LOG.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(record, ensure_ascii=False) + "\n")
+    except OSError:
+        pass
+
+
 @app.post("/api/recognize")
 def api_recognize(req: RecognizeRequest) -> dict:
-    """Feature B: video frames -> pretrained WLASL model -> gloss + confidence."""
+    """Feature B: video frames -> pretrained WLASL model -> gloss + confidence.
+
+    Wraps _recognize_impl and appends every attempt (success or HTTP error)
+    to logs/predictions.jsonl for after-the-fact review of live tests.
+    """
+    try:
+        result = _recognize_impl(req)
+    except HTTPException as exc:
+        _log_prediction({"error": str(exc.detail),
+                         "model": req.model or config.DEFAULT_MODEL_KEY,
+                         "frames": len(req.frames or [])})
+        raise
+    _log_prediction({
+        "error": None,
+        "gloss": result["gloss"],
+        "confidence": round(float(result["confidence"]), 4),
+        "top5": [[t["gloss"], round(float(t["confidence"]), 4)]
+                 for t in result["top5"]],
+        "seconds": result["inference_seconds"],
+        "frames": result["frames_received"],
+        "model": result["model_key"],
+        "temporal_crops": result["temporal_crops"],
+    })
+    return result
+
+
+def _recognize_impl(req: RecognizeRequest) -> dict:
     key = req.model or config.DEFAULT_MODEL_KEY
     if key not in config.MODELS:
         raise HTTPException(status_code=400, detail=f"Unknown model '{key}'.")
