@@ -4,7 +4,7 @@ A complete, working AI project that translates **in both directions**:
 
 | Direction | What the user does | What the system does |
 |---|---|---|
-| **A. Voice/Text → Sign** | Speaks into the microphone (or types an English sentence) | NLP applies real ASL grammar rules → a **rigidly animated 3D avatar** performs the signs, with play / pause / replay / speed controls |
+| **A. Voice/Text → Sign** | Speaks into the microphone (or types an English sentence) | NLP applies real ASL grammar rules → shows the **ASL gloss + ordered sign sequence** (every grammar rule applied, fingerspelling marked) |
 | **B. Sign → Text/Voice** | Performs an ASL sign in front of the webcam | A **pretrained VideoMAE transformer** (WLASL weights, auto-downloaded) classifies a 3.2-second clip → shows the word + real confidence → **speaks it aloud** through the speakers |
 
 No training step, no manual dataset collection: the recognition model is a real,
@@ -19,7 +19,7 @@ when the app starts.
 2. [Installation](#installation)
 3. [Running the app](#running-the-app)
 4. [Keeping the project updated — Update Center](#keeping-the-project-updated--update-center)
-5. [Using Feature A – voice/text to signing avatar](#using-feature-a--voicetext-to-signing-avatar)
+5. [Using Feature A – voice/text to sign sequence](#using-feature-a--voicetext-to-sign-sequence)
 6. [Using Feature B – sign to text and speech](#using-feature-b--sign-to-text-and-speech)
 7. [Pretrained model details (honest numbers)](#pretrained-model-details-honest-numbers)
 8. [Measured accuracy (computed by this project)](#measured-accuracy-computed-by-this-project)
@@ -35,13 +35,13 @@ when the app starts.
 ## How it works
 
 ```
-FEATURE A:  English  →  ASL avatar
+FEATURE A:  English  →  ASL gloss + sign sequence
 ┌──────────┐   ┌──────────────────────┐   ┌───────────────────────┐   ┌──────────────┐
-│ Mic /    │──▶│ Speech-to-text       │──▶│ NLP: ASL grammar      │──▶│ 3D avatar    │
-│ textbox  │   │ (Web Speech API)     │   │ engine + sign library │   │ (Three.js)   │
-└──────────┘   └──────────────────────┘   │ topic-comment, WH-    │   │ handshape +   │
-                                          │ final, drop articles/ │   │ location +    │
-                                          │ copula, fingerspelling│   │ movement      │
+│ Mic /    │──▶│ Speech-to-text       │──▶│ NLP: ASL grammar      │──▶│ Sign         │
+│ textbox  │   │ (Web Speech API)     │   │ engine + sign library │   │ sequence     │
+└──────────┘   └──────────────────────┘   │ topic-comment, WH-    │   │ (ordered     │
+                                          │ final, drop articles/ │   │  gloss steps │
+                                          │ copula, fingerspelling│   │  + rules)    │
                                           └───────────────────────┘   └──────────────┘
 
 FEATURE B:  ASL sign  →  text + speech
@@ -52,7 +52,7 @@ FEATURE B:  ASL sign  →  text + speech
 ```
 
 * **Backend:** Python + FastAPI (`backend/`) – translation engine, model manager, REST API.
-* **Frontend:** plain HTML/CSS/JS + Three.js (`frontend/`) – no build step, no framework.
+* **Frontend:** plain HTML/CSS/JS (`frontend/`) – no build step, no framework.
 * **Model:** `Shawon16/VideoMAE_Base_WLASL_100_200_epochs_p20_SR_8` from Hugging Face
   (≈345 MB, CC-BY-NC-4.0), loaded with `transformers` + CPU PyTorch.
 
@@ -96,9 +96,9 @@ The dashboard has four tabs in a modern dark-glass UI:
 
 | Tab | What it does |
 |---|---|
-| 🗣️ **Voice / Text → Sign** | type or speak English → ASL gloss → animated 3D avatar |
+| 🗣️ **Voice / Text → Sign** | type or speak English → ASL gloss → ordered sign sequence + grammar notes |
 | 📷 **Sign → Text & Voice** | webcam → live letter/gesture readout → WLASL prediction → speech |
-| 📚 **Vocabulary & Model Info** | every sign the avatar can perform + honest model/dataset numbers |
+| 📚 **Vocabulary & Model Info** | every sign in the library (285 signs + 26 letters) + honest model/dataset numbers |
 | ⚙ **Update & Health** | project status, `git pull`, one-click retraining (see below) |
 
 On start-up the status pill in the header shows the model downloading/loading
@@ -130,7 +130,7 @@ also drive them from a script or CI. Only one job runs at a time.
 
 ---
 
-## Using Feature A – voice/text to signing avatar
+## Using Feature A – voice/text to sign sequence
 
 1. Open the **🗣️ Voice / Text → Sign** tab.
 2. Click the **microphone** and say a sentence (e.g. *"Hello, how are you?"*),
@@ -143,15 +143,16 @@ also drive them from a script or CI. Only one job runs at a time.
    * honest warnings when a word has **no sign animation** (it is
      **fingerspelled** letter by letter – which is real ASL practice – or clearly
      marked *unsupported*; nothing is ever faked).
-5. The **3D avatar** performs the sequence automatically. Use
-   **▶ Play / ⏸ Pause / 🔁 Replay** and the **speed** selector (0.5×–2×).
-   The current sign, progress bar and full sign sequence are shown beside it.
-6. WH-questions make the avatar **furrow its eyebrows**, yes/no questions make it
-   **raise them** (facial grammar is part of ASL).
+5. The **Sign sequence** panel lists every step in order — each gloss tagged
+   `sign`, `fingerspell` (performed letter by letter) or ⚠ `unsupported`, so
+   the gloss order the translator produced stays fully visible.
+6. The translation meta shows the **question type** when one applies
+   (`wh` / `yes-no`) — WH-word placement at the end is one of the gloss rules
+   listed above.
 
 Supported sentences include all the classics (*My name is Ahmed.*, *Thank you for
 helping me.*, *Where are you going?*, *Good morning, everyone.*, *See you
-tomorrow.*, …) plus arbitrary sentences built from the **285-sign** animation
+tomorrow.*, …) plus arbitrary sentences built from the **285-sign** gloss
 library.
 
 ---
@@ -235,7 +236,6 @@ machine — none is copied from a model card.
 | Content-word exact match (whole sentence right) | 57.00 % |
 | Raw-gloss F1 (includes dataset quirks like `THE` deletion) | 66.18 % |
 | Raw-gloss exact match | 7.40 % |
-| Avatar-animation coverage (produced glosses with a real animation) | 24.22 % |
 
 Held-out rows of `achrafothman/aslg_pc12` (odd rows never touch the lexicon).
 The raw/content gap is the dataset's own artifact — 0 of 87,710 gloss tokens
@@ -500,10 +500,10 @@ two_way_asl/
 │   ├── css/style.css
 │   ├── js/app.js              # dashboard logic + capture crop + hand overlay
 │   ├── js/voice.js            # speech-to-text + text-to-speech
-│   ├── js/avatar.js           # rigged 3D humanoid (Three.js)
-│   ├── js/signplayer.js       # plays sign sequences on the avatar
 │   ├── img/reference/         # 100 WLASL + 26 letter reference photos
-│   └── vendor/three.min.js    # Three.js r128
+│   ├── js/avatar.js           # legacy 3D avatar (removed from the UI, kept for history)
+│   ├── js/signplayer.js       # legacy avatar timeline player (no longer loaded)
+│   └── vendor/three.min.js    # legacy Three.js r128 (no longer loaded)
 ├── models/                    # downloaded weights land here (auto)
 ├── tests/
 │   ├── smoke_test.py          # downloads weights + runs one real prediction
@@ -583,13 +583,18 @@ python -m tools.check_notebook
 Current results on the development machine: smoke test ✅, **29/29 API checks
 ✅** (including a real prediction ≈12 s warm on CPU and a live letter
 prediction from the 3-source model), and the UI verified in Chromium with
-**zero console errors** (translation → avatar playback, camera hand-tracking
-pipeline via injected landmarks, live letter readout, fingerspelling
-assembly, prediction panel, history table, the Update Center's
+**zero console errors** (translation → sign-sequence rendering, camera
+hand-tracking pipeline via injected landmarks, live letter readout,
+fingerspelling assembly, prediction panel, history table, the Update Center's
 status/pull/retrain flow end-to-end, and the black/frozen-camera rejection:
 black feed → clear advice instead of a wrong word, frozen feed → clear
 advice, moving feed → real prediction with "what the model saw"
 thumbnails).
+
+Every `/api/recognize` attempt (success **or** error) is also appended to
+`logs/predictions.jsonl` (gitignored) with timestamp, gloss, confidence,
+top-5 and inference time — so a live demo session can be reviewed after the
+fact.
 
 Measured accuracy is reported in [Pretrained model details (honest
 numbers)](#pretrained-model-details-honest-numbers) and
@@ -599,15 +604,15 @@ numbers)](#pretrained-model-details-honest-numbers) and
 
 ## Limitations (please read)
 
-* **The avatar is a stylised 3D teaching aid, not a certified interpreter.**
-  Signs are parametric (handshape + location + movement + palm orientation)
-  written from common ASL references; important signs should be checked with a
-  fluent signer. Facial grammar (eyebrows for question types) is approximated.
+* **The sign-sequence panel shows gloss order, not a performance.** Feature A
+  lists the ASL gloss steps the translator produced (fingerspelling marked
+  per letter); the reference photos in Feature B show what a sign looks like.
+  Important signs should be checked with a fluent signer.
 * **Recognition accuracy is what the published model achieves** (57 % top-1 /
   82 % top-5 for WLASL-100). It will make mistakes – that is the real number,
   and it is displayed in the UI.
 * **Vocabulary is bounded by the datasets:** Feature B recognizes exactly the
-  glosses of the selected WLASL checkpoint (100 or 2000); Feature A animates
+  glosses of the selected WLASL checkpoint (100 or 2000); Feature A covers
   exactly the 285 library signs + 26 letters. Unsupported input is reported or
   fingerspelled – never faked.
 * **CPU inference takes ~5–8 seconds** per clip (no GPU required). An NVIDIA
@@ -630,7 +635,6 @@ numbers)](#pretrained-model-details-honest-numbers) and
 | Model download fails | Check the internet connection, delete the folder `models/Shawon16__…` and restart – it re-downloads. The UI shows the exact error. |
 | Microphone button says permission denied | Allow microphone access for `http://127.0.0.1:8000` in the browser's site settings |
 | Camera button says permission denied | Allow camera access, and close other apps that may be using the webcam |
-| Avatar stage says the engine is missing | Make sure `frontend/js/avatar.js` and `frontend/js/signplayer.js` exist, then hard-refresh (Ctrl+F5) |
 | Predictions look random on static images | The model expects a **video clip of a real sign**: hold ~1.5 s to arm, then **move during the 3.2 s “SIGN NOW” recording** — and only the 100 chip-listed words are in its vocabulary |
 | Camera preview shows a **crossed-camera icon / black box** although the button says *Stop camera* | The browser opened the stream but the OS delivers **no pictures**. Close other apps using the camera (Zoom/Teams), check the privacy shutter or Fn camera key, allow the camera for this site (icon in the address bar), then press **Stop camera → Start camera**. The app now detects this itself and shows the same advice over the preview |
 | Every sign predicts the **same word** (e.g. always `candy`) | The clip reaching the model is effectively *identical every time* — a frozen feed, a blank/covered camera, or no movement during the countdown (a featureless clip always lands on one attractor word). Look at the new **“What the model saw”** thumbnails under the result: if they are black, blank or never change, do the **Stop → Start camera** reset from the row above and perform the sign **during** the “SIGN NOW” countdown. The app now rejects black/frozen clips outright instead of returning a confident wrong word |
@@ -641,4 +645,4 @@ numbers)](#pretrained-model-details-honest-numbers) and
 
 * Project code: educational use.
 * WLASL VideoMAE weights: **CC-BY-NC-4.0** (see each model card).
-* Three.js: MIT. MediaPipe models (if used): Apache-2.0.
+* Legacy vendored Three.js (no longer loaded): MIT. MediaPipe models (if used): Apache-2.0.
